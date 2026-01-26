@@ -1,0 +1,707 @@
+MD step: 0
+Potential Energy:                   -7.8179720052 H         -212.7378 eV
+MD Kinetic Energy:                   0.6934246322 H           18.8690 eV
+Total MD Energy:                    -7.1245473729 H         -193.8688 eV
+MD Temperature:                      0.0924566176 au       29195.4559 K
+Dipole moment:   -0.00000000    4.71821345    0.00000000au
+Dipole moment:   -0.00000000   11.99250336    0.00000001Debye
+MD step: 5
+Potential Energy:                   -7.8161143607 H         -212.6873 eV
+MD Kinetic Energy:                   0.6588586878 H           17.9285 eV
+Total MD Energy:                    -7.1572556729 H         -194.7588 eV
+MD Temperature:                      0.0878478250 au       27740.1160 K
+Dipole moment:   -0.00000000    4.78225759    0.00000000au
+Dipole moment:   -0.00000000   12.15528733    0.00000001Debye
+MD step: 10
+Potential Energy:                   -7.8107044688 H         -212.5401 eV
+MD Kinetic Energy:                   0.6225556476 H           16.9406 eV
+Total MD Energy:                    -7.1881488212 H         -195.5995 eV
+MD Temperature:                      0.0830074197 au       26211.6387 K
+Dipole moment:   -0.00000000    4.86781159    0.00000000au
+Dipole moment:   -0.00000000   12.37274392    0.00000001Debye
+MD step: 15
+Potential Energy:                   -7.8057509123 H         -212.4053 eV
+MD Kinetic Energy:                   0.5884929495 H           16.0137 eV
+Total MD Energy:                    -7.2172579628 H         -196.3916 eV
+MD Temperature:                      0.0784657266 au       24777.4872 K
+Dipole moment:   -0.00000000    4.99671531    0.00000000au
+Dipole moment:   -0.00000000   12.70038452    0.00000001Debye
+MD step: 20
+Potential Energy:                   -7.8046277859 H         -212.3747 eV
+MD Kinetic Energy:                   0.5598293323 H           15.2337 eV
+Total MD Energy:                    -7.2447984536 H         -197.1410 eV
+MD Temperature:                      0.0746439110 au       23570.6547 K
+Dipole moment:   -0.00000000    5.17886671    0.00000000au
+Dipole moment:   -0.00000000   13.16336725    0.00000001Debye
+MD step: 25
+Potential Energy:                   -7.8080138949 H         -212.4669 eV
+MD Kinetic Energy:                   0.5369478853 H           14.6111 eV
+Total MD Energy:                    -7.2710660096 H         -197.8558 eV
+MD Temperature:                      0.0715930514 au       22607.2706 K
+Dipole moment:   -0.00000000    5.41298609    0.00000000au
+Dipole moment:   -0.00000000   13.75843939    0.00000001Debye
+MD step: 30
+Potential Energy:                   -7.8137406281 H         -212.6227 eV
+MD Kinetic Energy:                   0.5174451204 H           14.0804 eV
+Total MD Energy:                    -7.2962955077 H         -198.5423 eV
+MD Temperature:                      0.0689926827 au       21786.1401 K
+Dipole moment:   -0.00000000    5.68802882    0.00000000au
+Dipole moment:   -0.00000000   14.45752834    0.00000001Debye
+MD step: 35
+Potential Energy:                   -7.8176689910 H         -212.7296 eV
+MD Kinetic Energy:                   0.4971334066 H           13.5277 eV
+Total MD Energy:                    -7.3205355844 H         -199.2019 eV
+MD Temperature:                      0.0662844542 au       20930.9502 K
+Dipole moment:   -0.00000000    5.98501485    0.00000001au
+Dipole moment:   -0.00000000   15.21239159    0.00000001Debye
+MD step: 40
+Potential Energy:                   -7.8172352613 H         -212.7178 eV
+MD Kinetic Energy:                   0.4735895159 H           12.8870 eV
+Total MD Energy:                    -7.3436457453 H         -199.8308 eV
+MD Temperature:                      0.0631452688 au       19939.6750 K
+Dipole moment:   -0.00000000    6.27999678    0.00000001au
+Dipole moment:   -0.00000000   15.96216093    0.00000001Debye
+MD step: 45
+Potential Energy:                   -7.8155514138 H         -212.6720 eV
+MD Kinetic Energy:                   0.4500096497 H           12.2454 eV
+Total MD Energy:                    -7.3655417641 H         -200.4266 eV
+MD Temperature:                      0.0600012866 au       18946.8851 K
+Dipole moment:   -0.00000000    6.55187686    0.00000001au
+Dipole moment:   -0.00000000   16.65321121    0.00000001Debye
+MD step: 50
+Potential Energy:                   -7.8166693023 H         -212.7024 eV
+MD Kinetic Energy:                   0.4302931543 H           11.7089 eV
+Total MD Energy:                    -7.3863761480 H         -200.9935 eV
+MD Temperature:                      0.0573724206 au       18116.7559 K
+Dipole moment:   -0.00000000    6.79397239    0.00000001au
+Dipole moment:   -0.00000000   17.26855672    0.00000001Debye
+MD step: 55
+Potential Energy:                   -7.8179769815 H         -212.7380 eV
+MD Kinetic Energy:                   0.4117024142 H           11.2030 eV
+Total MD Energy:                    -7.4062745673 H         -201.5350 eV
+MD Temperature:                      0.0548936552 au       17334.0246 K
+Dipole moment:   -0.00000000    7.01630524    0.00000001au
+Dipole moment:   -0.00000000   17.83367051    0.00000001Debye
+MD step: 60
+Potential Energy:                   -7.8158094143 H         -212.6790 eV
+MD Kinetic Energy:                   0.3906519218 H           10.6302 eV
+Total MD Energy:                    -7.4251574925 H         -202.0488 eV
+MD Temperature:                      0.0520869229 au       16447.7297 K
+Dipole moment:   -0.00000000    7.23436740    0.00000001au
+Dipole moment:   -0.00000000   18.38792929    0.00000001Debye
+MD step: 65
+Potential Energy:                   -7.8116583975 H         -212.5660 eV
+MD Kinetic Energy:                   0.3687236218 H           10.0335 eV
+Total MD Energy:                    -7.4429347757 H         -202.5326 eV
+MD Temperature:                      0.0491631496 au       15524.4762 K
+Dipole moment:   -0.00000000    7.45839268    0.00000001au
+Dipole moment:   -0.00000000   18.95734480    0.00000002Debye
+MD step: 70
+Potential Energy:                   -7.8091498652 H         -212.4978 eV
+MD Kinetic Energy:                   0.3494774931 H            9.5098 eV
+Total MD Energy:                    -7.4596723721 H         -202.9880 eV
+MD Temperature:                      0.0465969991 au       14714.1510 K
+Dipole moment:   -0.00000000    7.69118234    0.00000001au
+Dipole moment:   -0.00000000   19.54903714    0.00000002Debye
+MD step: 75
+Potential Energy:                   -7.8102214364 H         -212.5269 eV
+MD Kinetic Energy:                   0.3346543110 H            9.1064 eV
+Total MD Energy:                    -7.4755671253 H         -203.4205 eV
+MD Temperature:                      0.0446205748 au       14090.0463 K
+Dipole moment:   -0.00000000    7.93026426    0.00000001au
+Dipole moment:   -0.00000000   20.15672280    0.00000002Debye
+MD step: 80
+Potential Energy:                   -7.8140368425 H         -212.6308 eV
+MD Kinetic Energy:                   0.3232127822 H            8.7951 eV
+Total MD Energy:                    -7.4908240603 H         -203.8357 eV
+MD Temperature:                      0.0430950376 au       13608.3203 K
+Dipole moment:   -0.00000000    8.17054390    0.00000001au
+Dipole moment:   -0.00000000   20.76745278    0.00000002Debye
+MD step: 85
+Potential Energy:                   -7.8174644827 H         -212.7240 eV
+MD Kinetic Energy:                   0.3119391363 H            8.4883 eV
+Total MD Energy:                    -7.5055253464 H         -204.2357 eV
+MD Temperature:                      0.0415918848 au       13133.6628 K
+Dipole moment:   -0.00000000    8.40682327    0.00000001au
+Dipole moment:   -0.00000000   21.36801508    0.00000002Debye
+MD step: 90
+Potential Energy:                   -7.8175632315 H         -212.7267 eV
+MD Kinetic Energy:                   0.2979848569 H            8.1086 eV
+Total MD Energy:                    -7.5195783746 H         -204.6181 eV
+MD Temperature:                      0.0397313143 au       12546.1418 K
+Dipole moment:   -0.00000000    8.63632503    0.00000001au
+Dipole moment:   -0.00000000   21.95135043    0.00000002Debye
+MD step: 95
+Potential Energy:                   -7.8156081202 H         -212.6735 eV
+MD Kinetic Energy:                   0.2827421082 H            7.6938 eV
+Total MD Energy:                    -7.5328660120 H         -204.9797 eV
+MD Temperature:                      0.0376989478 au       11904.3719 K
+Dipole moment:   -0.00000000    8.86083462    0.00000001au
+Dipole moment:   -0.00000000   22.52199693    0.00000002Debye
+MD step: 100
+Potential Energy:                   -7.8157697197 H         -212.6779 eV
+MD Kinetic Energy:                   0.2703044171 H            7.3554 eV
+Total MD Energy:                    -7.5454653025 H         -205.3226 eV
+MD Temperature:                      0.0360405889 au       11380.7043 K
+Dipole moment:   -0.00000000    9.08585148    0.00000001au
+Dipole moment:   -0.00000000   23.09393278    0.00000002Debye
+MD step: 105
+Potential Energy:                   -7.8176793333 H         -212.7299 eV
+MD Kinetic Energy:                   0.2601510290 H            7.0791 eV
+Total MD Energy:                    -7.5575283043 H         -205.6508 eV
+MD Temperature:                      0.0346868039 au       10953.2133 K
+Dipole moment:   -0.00000000    9.31483424    0.00000001au
+Dipole moment:   -0.00000000   23.67594896    0.00000002Debye
+MD step: 110
+Potential Energy:                   -7.8174411958 H         -212.7234 eV
+MD Kinetic Energy:                   0.2484036519 H            6.7594 eV
+Total MD Energy:                    -7.5690375440 H         -205.9640 eV
+MD Temperature:                      0.0331204869 au       10458.6101 K
+Dipole moment:   -0.00000000    9.54404711    0.00000001au
+Dipole moment:   -0.00000000   24.25855000    0.00000002Debye
+MD step: 115
+Potential Energy:                   -7.8146283235 H         -212.6469 eV
+MD Kinetic Energy:                   0.2347435990 H            6.3877 eV
+Total MD Energy:                    -7.5798847245 H         -206.2592 eV
+MD Temperature:                      0.0312991465 au        9883.4770 K
+Dipole moment:   -0.00000000    9.76405644    0.00000001au
+Dipole moment:   -0.00000000   24.81775799    0.00000002Debye
+MD step: 120
+Potential Energy:                   -7.8120941369 H         -212.5779 eV
+MD Kinetic Energy:                   0.2220357096 H            6.0419 eV
+Total MD Energy:                    -7.5900584273 H         -206.5360 eV
+MD Temperature:                      0.0296047613 au        9348.4331 K
+Dipole moment:   -0.00000000    9.96470932    0.00000001au
+Dipole moment:   -0.00000000   25.32776677    0.00000002Debye
+MD step: 125
+Potential Energy:                   -7.8121458631 H         -212.5793 eV
+MD Kinetic Energy:                   0.2124662226 H            5.7815 eV
+Total MD Energy:                    -7.5996796405 H         -206.7978 eV
+MD Temperature:                      0.0283288297 au        8945.5262 K
+Dipole moment:   -0.00000000   10.13882298    0.00000001au
+Dipole moment:   -0.00000000   25.77031960    0.00000002Debye
+MD step: 130
+Potential Energy:                   -7.8147099069 H         -212.6491 eV
+MD Kinetic Energy:                   0.2057989223 H            5.6001 eV
+Total MD Energy:                    -7.6089109846 H         -207.0490 eV
+MD Temperature:                      0.0274398563 au        8664.8110 K
+Dipole moment:   -0.00000000   10.28433932    0.00000001au
+Dipole moment:   -0.00000000   26.14018526    0.00000002Debye
+MD step: 135
+Potential Energy:                   -7.8174534829 H         -212.7237 eV
+MD Kinetic Energy:                   0.1996185573 H            5.4319 eV
+Total MD Energy:                    -7.6178349256 H         -207.2918 eV
+MD Temperature:                      0.0266158076 au        8404.5973 K
+Dipole moment:   -0.00000000   10.40582238    0.00000001au
+Dipole moment:   -0.00000000   26.44896444    0.00000002Debye
+MD step: 140
+Potential Energy:                   -7.8177111580 H         -212.7307 eV
+MD Kinetic Energy:                   0.1913227377 H            5.2062 eV
+Total MD Energy:                    -7.6263884203 H         -207.5246 eV
+MD Temperature:                      0.0255096984 au        8055.3160 K
+Dipole moment:   -0.00000000   10.51531370    0.00000001au
+Dipole moment:   -0.00000000   26.72726363    0.00000002Debye
+MD step: 145
+Potential Energy:                   -7.8159166139 H         -212.6819 eV
+MD Kinetic Energy:                   0.1814572050 H            4.9377 eV
+Total MD Energy:                    -7.6344594088 H         -207.7442 eV
+MD Temperature:                      0.0241942940 au        7639.9447 K
+Dipole moment:   -0.00000000   10.63072847    0.00000001au
+Dipole moment:   -0.00000000   27.02061873    0.00000002Debye
+MD step: 150
+Potential Energy:                   -7.8155665049 H         -212.6724 eV
+MD Kinetic Energy:                   0.1734859367 H            4.7208 eV
+Total MD Energy:                    -7.6420805682 H         -207.9516 eV
+MD Temperature:                      0.0231314582 au        7304.3281 K
+Dipole moment:   -0.00000000   10.76833682    0.00000001au
+Dipole moment:   -0.00000000   27.37038431    0.00000002Debye
+MD step: 155
+Potential Energy:                   -7.8172964880 H         -212.7195 eV
+MD Kinetic Energy:                   0.1679086129 H            4.5690 eV
+Total MD Energy:                    -7.6493878751 H         -208.1504 eV
+MD Temperature:                      0.0223878151 au        7069.5044 K
+Dipole moment:   -0.00000000   10.93166974    0.00000001au
+Dipole moment:   -0.00000000   27.78553522    0.00000002Debye
+MD step: 160
+Potential Energy:                   -7.8178788107 H         -212.7353 eV
+MD Kinetic Energy:                   0.1614804164 H            4.3941 eV
+Total MD Energy:                    -7.6563983943 H         -208.3412 eV
+MD Temperature:                      0.0215307222 au        6798.8562 K
+Dipole moment:   -0.00000000   11.10796620    0.00000001au
+Dipole moment:   -0.00000000   28.23363615    0.00000002Debye
+MD step: 165
+Potential Energy:                   -7.8160595965 H         -212.6858 eV
+MD Kinetic Energy:                   0.1530425454 H            4.1645 eV
+Total MD Energy:                    -7.6630170511 H         -208.5213 eV
+MD Temperature:                      0.0204056727 au        6443.5941 K
+Dipole moment:   -0.00000000   11.27635097    0.00000001au
+Dipole moment:   -0.00000000   28.66162758    0.00000002Debye
+MD step: 170
+Potential Energy:                   -7.8138781179 H         -212.6264 eV
+MD Kinetic Energy:                   0.1446771378 H            3.9369 eV
+Total MD Energy:                    -7.6692009801 H         -208.6896 eV
+MD Temperature:                      0.0192902850 au        6091.3830 K
+Dipole moment:   -0.00000000   11.41823791    0.00000001au
+Dipole moment:   -0.00000000   29.02226824    0.00000002Debye
+MD step: 175
+Potential Energy:                   -7.8135500705 H         -212.6175 eV
+MD Kinetic Energy:                   0.1385266934 H            3.7695 eV
+Total MD Energy:                    -7.6750233771 H         -208.8480 eV
+MD Temperature:                      0.0184702258 au        5832.4290 K
+Dipole moment:   -0.00000000   11.52273087    0.00000001au
+Dipole moment:   -0.00000000   29.28786287    0.00000002Debye
+MD step: 180
+Potential Energy:                   -7.8153626515 H         -212.6668 eV
+MD Kinetic Energy:                   0.1347522328 H            3.6668 eV
+Total MD Energy:                    -7.6806104187 H         -209.0000 eV
+MD Temperature:                      0.0179669644 au        5673.5118 K
+Dipole moment:   -0.00000000   11.58832629    0.00000001au
+Dipole moment:   -0.00000000   29.45458982    0.00000002Debye
+MD step: 185
+Potential Energy:                   -7.8175299714 H         -212.7258 eV
+MD Kinetic Energy:                   0.1314958666 H            3.5782 eV
+Total MD Energy:                    -7.6860341049 H         -209.1476 eV
+MD Temperature:                      0.0175327822 au        5536.4081 K
+Dipole moment:   -0.00000000   11.62331478    0.00000001au
+Dipole moment:   -0.00000000   29.54352170    0.00000002Debye
+MD step: 190
+Potential Energy:                   -7.8177727469 H         -212.7324 eV
+MD Kinetic Energy:                   0.1265254786 H            3.4429 eV
+Total MD Energy:                    -7.6912472683 H         -209.2895 eV
+MD Temperature:                      0.0168700638 au        5327.1385 K
+Dipole moment:   -0.00000000   11.64520247    0.00000001au
+Dipole moment:   -0.00000000   29.59915464    0.00000002Debye
+MD step: 195
+Potential Energy:                   -7.8162062899 H         -212.6898 eV
+MD Kinetic Energy:                   0.1200544587 H            3.2668 eV
+Total MD Energy:                    -7.6961518313 H         -209.4229 eV
+MD Temperature:                      0.0160072612 au        5054.6873 K
+Dipole moment:   -0.00000000   11.67721105    0.00000001au
+Dipole moment:   -0.00000000   29.68051236    0.00000002Debye
+MD step: 200
+Potential Energy:                   -7.8156801218 H         -212.6755 eV
+MD Kinetic Energy:                   0.1149198376 H            3.1271 eV
+Total MD Energy:                    -7.7007602842 H         -209.5483 eV
+MD Temperature:                      0.0153226450 au        4838.5028 K
+Dipole moment:   -0.00000000   11.73890085    0.00000001au
+Dipole moment:   -0.00000000   29.83731221    0.00000002Debye
+MD step: 205
+Potential Energy:                   -7.8171243017 H         -212.7148 eV
+MD Kinetic Energy:                   0.1119382893 H            3.0460 eV
+Total MD Energy:                    -7.7051860124 H         -209.6688 eV
+MD Temperature:                      0.0149251052 au        4712.9698 K
+Dipole moment:   -0.00000000   11.83438231    0.00000001au
+Dipole moment:   -0.00000000   30.08000189    0.00000002Debye
+MD step: 210
+Potential Energy:                   -7.8179726939 H         -212.7379 eV
+MD Kinetic Energy:                   0.1085141997 H            2.9528 eV
+Total MD Energy:                    -7.7094584942 H         -209.7850 eV
+MD Temperature:                      0.0144685600 au        4568.8044 K
+Dipole moment:   -0.00000000   11.94946961    0.00000001au
+Dipole moment:   -0.00000000   30.37252465    0.00000002Debye
+MD step: 215
+Potential Energy:                   -7.8167613903 H         -212.7049 eV
+MD Kinetic Energy:                   0.1032623082 H            2.8099 eV
+Total MD Energy:                    -7.7134990822 H         -209.8950 eV
+MD Temperature:                      0.0137683078 au        4347.6825 K
+Dipole moment:   -0.00000000   12.06115585    0.00000001au
+Dipole moment:   -0.00000000   30.65640277    0.00000002Debye
+MD step: 220
+Potential Energy:                   -7.8149516443 H         -212.6557 eV
+MD Kinetic Energy:                   0.0976960314 H            2.6584 eV
+Total MD Energy:                    -7.7172556130 H         -209.9972 eV
+MD Temperature:                      0.0130261375 au        4113.3240 K
+Dipole moment:   -0.00000000   12.14918574    0.00000001au
+Dipole moment:   -0.00000000   30.88015244    0.00000002Debye
+MD step: 225
+Potential Energy:                   -7.8145189606 H         -212.6439 eV
+MD Kinetic Energy:                   0.0937452236 H            2.5509 eV
+Total MD Energy:                    -7.7207737371 H         -210.0929 eV
+MD Temperature:                      0.0124993631 au        3946.9820 K
+Dipole moment:   -0.00000000   12.20196453    0.00000001au
+Dipole moment:   -0.00000000   31.01430276    0.00000002Debye
+MD step: 230
+Potential Energy:                   -7.8158846730 H         -212.6810 eV
+MD Kinetic Energy:                   0.0917317710 H            2.4961 eV
+Total MD Energy:                    -7.7241529020 H         -210.1849 eV
+MD Temperature:                      0.0122309028 au        3862.2090 K
+Dipole moment:   -0.00000000   12.21802919    0.00000001au
+Dipole moment:   -0.00000000   31.05513507    0.00000002Debye
+MD step: 235
+Potential Energy:                   -7.8176216123 H         -212.7283 eV
+MD Kinetic Energy:                   0.0901681654 H            2.4536 eV
+Total MD Energy:                    -7.7274534468 H         -210.2747 eV
+MD Temperature:                      0.0120224221 au        3796.3761 K
+Dipole moment:   -0.00000000   12.20584504    0.00000001au
+Dipole moment:   -0.00000000   31.02416604    0.00000002Debye
+MD step: 240
+Potential Energy:                   -7.8177983382 H         -212.7331 eV
+MD Kinetic Energy:                   0.0871615544 H            2.3718 eV
+Total MD Energy:                    -7.7306367838 H         -210.3613 eV
+MD Temperature:                      0.0116215406 au        3669.7879 K
+Dipole moment:   -0.00000000   12.18246854    0.00000001au
+Dipole moment:   -0.00000000   30.96474889    0.00000002Debye
+MD step: 245
+Potential Energy:                   -7.8164358063 H         -212.6960 eV
+MD Kinetic Energy:                   0.0828174336 H            2.2536 eV
+Total MD Energy:                    -7.7336183726 H         -210.4425 eV
+MD Temperature:                      0.0110423245 au        3486.8861 K
+Dipole moment:   -0.00000000   12.16956403    0.00000001au
+Dipole moment:   -0.00000000   30.93194890    0.00000002Debye
+MD step: 250
+Potential Energy:                   -7.8158923851 H         -212.6813 eV
+MD Kinetic Energy:                   0.0794901817 H            2.1630 eV
+Total MD Energy:                    -7.7364022034 H         -210.5182 eV
+MD Temperature:                      0.0105986909 au        3346.7979 K
+Dipole moment:   -0.00000000   12.18475019    0.00000001au
+Dipole moment:   -0.00000000   30.97054827    0.00000002Debye
+MD step: 255
+Potential Energy:                   -7.8171016046 H         -212.7142 eV
+MD Kinetic Energy:                   0.0780193126 H            2.1230 eV
+Total MD Energy:                    -7.7390822920 H         -210.5911 eV
+MD Temperature:                      0.0104025750 au        3284.8695 K
+Dipole moment:   -0.00000000   12.23169004    0.00000001au
+Dipole moment:   -0.00000000   31.08985749    0.00000002Debye
+MD step: 260
+Potential Energy:                   -7.8179836169 H         -212.7382 eV
+MD Kinetic Energy:                   0.0762934189 H            2.0760 eV
+Total MD Energy:                    -7.7416901980 H         -210.6621 eV
+MD Temperature:                      0.0101724559 au        3212.2037 K
+Dipole moment:   -0.00000000   12.29810083    0.00000001au
+Dipole moment:   -0.00000000   31.25865688    0.00000002Debye
+MD step: 265
+Potential Energy:                   -7.8171179828 H         -212.7146 eV
+MD Kinetic Energy:                   0.0729574811 H            1.9853 eV
+Total MD Energy:                    -7.7441605017 H         -210.7293 eV
+MD Temperature:                      0.0097276641 au        3071.7497 K
+Dipole moment:   -0.00000000   12.36402993    0.00000001au
+Dipole moment:   -0.00000000   31.42623197    0.00000002Debye
+MD step: 270
+Potential Energy:                   -7.8156048217 H         -212.6734 eV
+MD Kinetic Energy:                   0.0691638822 H            1.8820 eV
+Total MD Energy:                    -7.7464409395 H         -210.7914 eV
+MD Temperature:                      0.0092218510 au        2912.0267 K
+Dipole moment:   -0.00000000   12.41189559    0.00000001au
+Dipole moment:   -0.00000000   31.54789434    0.00000002Debye
+MD step: 275
+Potential Energy:                   -7.8151738594 H         -212.6617 eV
+MD Kinetic Energy:                   0.0666120059 H            1.8126 eV
+Total MD Energy:                    -7.7485618535 H         -210.8491 eV
+MD Temperature:                      0.0088816008 au        2804.5844 K
+Dipole moment:   -0.00000000   12.43170628    0.00000001au
+Dipole moment:   -0.00000000   31.59824810    0.00000002Debye
+MD step: 280
+Potential Energy:                   -7.8162704548 H         -212.6915 eV
+MD Kinetic Energy:                   0.0656664687 H            1.7869 eV
+Total MD Energy:                    -7.7506039861 H         -210.9047 eV
+MD Temperature:                      0.0087555292 au        2764.7741 K
+Dipole moment:   -0.00000000   12.42225423    0.00000001au
+Dipole moment:   -0.00000000   31.57422338    0.00000002Debye
+MD step: 285
+Potential Energy:                   -7.8177002918 H         -212.7304 eV
+MD Kinetic Energy:                   0.0650826877 H            1.7710 eV
+Total MD Energy:                    -7.7526176041 H         -210.9595 eV
+MD Temperature:                      0.0086776917 au        2740.1950 K
+Dipole moment:   -0.00000000   12.39066672    0.00000001au
+Dipole moment:   -0.00000000   31.49393593    0.00000002Debye
+MD step: 290
+Potential Energy:                   -7.8178080651 H         -212.7334 eV
+MD Kinetic Energy:                   0.0632392853 H            1.7208 eV
+Total MD Energy:                    -7.7545687798 H         -211.0126 eV
+MD Temperature:                      0.0084319047 au        2662.5817 K
+Dipole moment:   -0.00000000   12.35088133    0.00000001au
+Dipole moment:   -0.00000000   31.39281154    0.00000002Debye
+MD step: 295
+Potential Energy:                   -7.8166066224 H         -212.7007 eV
+MD Kinetic Energy:                   0.0602228600 H            1.6387 eV
+Total MD Energy:                    -7.7563837624 H         -211.0619 eV
+MD Temperature:                      0.0080297147 au        2535.5803 K
+Dipole moment:   -0.00000000   12.32002118    0.00000001au
+Dipole moment:   -0.00000000   31.31437286    0.00000002Debye
+MD step: 300
+Potential Energy:                   -7.8161042604 H         -212.6870 eV
+MD Kinetic Energy:                   0.0580410117 H            1.5794 eV
+Total MD Energy:                    -7.7580632487 H         -211.1076 eV
+MD Temperature:                      0.0077388016 au        2443.7173 K
+Dipole moment:   -0.00000000   12.31153967    0.00000001au
+Dipole moment:   -0.00000000   31.29281503    0.00000002Debye
+MD step: 305
+Potential Energy:                   -7.8171458418 H         -212.7154 eV
+MD Kinetic Energy:                   0.0574590597 H            1.5635 eV
+Total MD Energy:                    -7.7596867821 H         -211.1518 eV
+MD Temperature:                      0.0076612080 au        2419.2152 K
+Dipole moment:   -0.00000000   12.32801602    0.00000001au
+Dipole moment:   -0.00000000   31.33469373    0.00000002Debye
+MD step: 310
+Potential Energy:                   -7.8179807949 H         -212.7381 eV
+MD Kinetic Energy:                   0.0566966439 H            1.5428 eV
+Total MD Energy:                    -7.7612841509 H         -211.1953 eV
+MD Temperature:                      0.0075595525 au        2387.1150 K
+Dipole moment:   -0.00000000   12.36008477    0.00000001au
+Dipole moment:   -0.00000000   31.41620436    0.00000002Debye
+MD step: 315
+Potential Energy:                   -7.8173069096 H         -212.7197 eV
+MD Kinetic Energy:                   0.0545076332 H            1.4832 eV
+Total MD Energy:                    -7.7627992763 H         -211.2365 eV
+MD Temperature:                      0.0072676844 au        2294.9505 K
+Dipole moment:   -0.00000000   12.39277075    0.00000001au
+Dipole moment:   -0.00000000   31.49928386    0.00000002Debye
+MD step: 320
+Potential Energy:                   -7.8160092306 H         -212.6844 eV
+MD Kinetic Energy:                   0.0518265099 H            1.4103 eV
+Total MD Energy:                    -7.7641827207 H         -211.2742 eV
+MD Temperature:                      0.0069102013 au        2182.0664 K
+Dipole moment:   -0.00000000   12.41298807    0.00000001au
+Dipole moment:   -0.00000000   31.55067115    0.00000002Debye
+MD step: 325
+Potential Energy:                   -7.8156143417 H         -212.6737 eV
+MD Kinetic Energy:                   0.0501579688 H            1.3649 eV
+Total MD Energy:                    -7.7654563730 H         -211.3088 eV
+MD Temperature:                      0.0066877292 au        2111.8153 K
+Dipole moment:   -0.00000000   12.41343203    0.00000001au
+Dipole moment:   -0.00000000   31.55179959    0.00000002Debye
+MD step: 330
+Potential Energy:                   -7.8165465729 H         -212.6991 eV
+MD Kinetic Energy:                   0.0498583142 H            1.3567 eV
+Total MD Energy:                    -7.7666882587 H         -211.3423 eV
+MD Temperature:                      0.0066477752 au        2099.1989 K
+Dipole moment:   -0.00000000   12.39337900    0.00000001au
+Dipole moment:   -0.00000000   31.50082987    0.00000003Debye
+MD step: 335
+Potential Energy:                   -7.8177610525 H         -212.7321 eV
+MD Kinetic Energy:                   0.0498401840 H            1.3562 eV
+Total MD Energy:                    -7.7679208685 H         -211.3759 eV
+MD Temperature:                      0.0066453579 au        2098.4355 K
+Dipole moment:   -0.00000000   12.35815116    0.00000001au
+Dipole moment:   -0.00000000   31.41128961    0.00000003Debye
+MD step: 340
+Potential Energy:                   -7.8178091640 H         -212.7334 eV
+MD Kinetic Energy:                   0.0486861989 H            1.3248 eV
+Total MD Energy:                    -7.7691229651 H         -211.4086 eV
+MD Temperature:                      0.0064914932 au        2049.8490 K
+Dipole moment:   -0.00000000   12.31772125    0.00000001au
+Dipole moment:   -0.00000000   31.30852702    0.00000003Debye
+MD step: 345
+Potential Energy:                   -7.8167264195 H         -212.7039 eV
+MD Kinetic Energy:                   0.0464973623 H            1.2653 eV
+Total MD Energy:                    -7.7702290572 H         -211.4387 eV
+MD Temperature:                      0.0061996483 au        1957.6918 K
+Dipole moment:   -0.00000000   12.28385876    0.00000001au
+Dipole moment:   -0.00000000   31.22245715    0.00000003Debye
+MD step: 350
+Potential Energy:                   -7.8162793185 H         -212.6918 eV
+MD Kinetic Energy:                   0.0450402187 H            1.2256 eV
+Total MD Energy:                    -7.7712390997 H         -211.4662 eV
+MD Temperature:                      0.0060053625 au        1896.3412 K
+Dipole moment:   -0.00000000   12.26536992    0.00000001au
+Dipole moment:   -0.00000000   31.17546321    0.00000003Debye
+MD step: 355
+Potential Energy:                   -7.8172087648 H         -212.7171 eV
+MD Kinetic Energy:                   0.0449862431 H            1.2241 eV
+Total MD Energy:                    -7.7722225217 H         -211.4929 eV
+MD Temperature:                      0.0059981657 au        1894.0687 K
+Dipole moment:   -0.00000000   12.26359693    0.00000001au
+Dipole moment:   -0.00000000   31.17095671    0.00000003Debye
+MD step: 360
+Potential Energy:                   -7.8179786200 H         -212.7380 eV
+MD Kinetic Energy:                   0.0447724177 H            1.2183 eV
+Total MD Energy:                    -7.7732062022 H         -211.5197 eV
+MD Temperature:                      0.0059696557 au        1885.0659 K
+Dipole moment:   -0.00000000   12.27217872    0.00000001au
+Dipole moment:   -0.00000000   31.19276944    0.00000003Debye
+MD step: 365
+Potential Energy:                   -7.8174088994 H         -212.7225 eV
+MD Kinetic Energy:                   0.0432687981 H            1.1774 eV
+Total MD Energy:                    -7.7741401013 H         -211.5451 eV
+MD Temperature:                      0.0057691731 au        1821.7586 K
+Dipole moment:   -0.00000000   12.28141907    0.00000001au
+Dipole moment:   -0.00000000   31.21625609    0.00000003Debye
+MD step: 370
+Potential Energy:                   -7.8162609873 H         -212.6913 eV
+MD Kinetic Energy:                   0.0412830084 H            1.1234 eV
+Total MD Energy:                    -7.7749779789 H         -211.5679 eV
+MD Temperature:                      0.0055044011 au        1738.1503 K
+Dipole moment:   -0.00000000   12.28311878    0.00000001au
+Dipole moment:   -0.00000000   31.22057631    0.00000003Debye
+MD step: 375
+Potential Energy:                   -7.8159087662 H         -212.6817 eV
+MD Kinetic Energy:                   0.0401716414 H            1.0931 eV
+Total MD Energy:                    -7.7757371248 H         -211.5886 eV
+MD Temperature:                      0.0053562189 au        1691.3581 K
+Dipole moment:   -0.00000000   12.27294410    0.00000001au
+Dipole moment:   -0.00000000   31.19471487    0.00000003Debye
+MD step: 380
+Potential Energy:                   -7.8167409596 H         -212.7043 eV
+MD Kinetic Energy:                   0.0402638280 H            1.0956 eV
+Total MD Energy:                    -7.7764771316 H         -211.6087 eV
+MD Temperature:                      0.0053685104 au        1695.2395 K
+Dipole moment:   -0.00000000   12.25074944    0.00000001au
+Dipole moment:   -0.00000000   31.13830164    0.00000003Debye
+MD step: 385
+Potential Energy:                   -7.8178060947 H         -212.7333 eV
+MD Kinetic Energy:                   0.0405712849 H            1.1040 eV
+Total MD Energy:                    -7.7772348097 H         -211.6293 eV
+MD Temperature:                      0.0054095047 au        1708.1844 K
+Dipole moment:   -0.00000000   12.22000286    0.00000001au
+Dipole moment:   -0.00000000   31.06015162    0.00000003Debye
+MD step: 390
+Potential Energy:                   -7.8178048910 H         -212.7333 eV
+MD Kinetic Energy:                   0.0398244095 H            1.0837 eV
+Total MD Energy:                    -7.7779804816 H         -211.6496 eV
+MD Temperature:                      0.0053099213 au        1676.7385 K
+Dipole moment:   -0.00000000   12.18665930    0.00000001au
+Dipole moment:   -0.00000000   30.97540074    0.00000003Debye
+MD step: 395
+Potential Energy:                   -7.8168055030 H         -212.7061 eV
+MD Kinetic Energy:                   0.0381507414 H            1.0381 eV
+Total MD Energy:                    -7.7786547616 H         -211.6680 eV
+MD Temperature:                      0.0050867655 au        1606.2716 K
+Dipole moment:   -0.00000000   12.15724105    0.00000001au
+Dipole moment:   -0.00000000   30.90062700    0.00000003Debye
+MD step: 400
+Potential Energy:                   -7.8164117697 H         -212.6954 eV
+MD Kinetic Energy:                   0.0371537100 H            1.0110 eV
+Total MD Energy:                    -7.7792580596 H         -211.6844 eV
+MD Temperature:                      0.0049538280 au        1564.2933 K
+Dipole moment:   -0.00000000   12.13614471    0.00000001au
+Dipole moment:   -0.00000000   30.84700547    0.00000003Debye
+MD step: 405
+Potential Energy:                   -7.8172698814 H         -212.7187 eV
+MD Kinetic Energy:                   0.0374168927 H            1.0182 eV
+Total MD Energy:                    -7.7798529887 H         -211.7006 eV
+MD Temperature:                      0.0049889190 au        1575.3741 K
+Dipole moment:   -0.00000000   12.12357358    0.00000001au
+Dipole moment:   -0.00000000   30.81505284    0.00000003Debye
+MD step: 410
+Potential Energy:                   -7.8179785525 H         -212.7380 eV
+MD Kinetic Energy:                   0.0375150813 H            1.0208 eV
+Total MD Energy:                    -7.7804634712 H         -211.7172 eV
+MD Temperature:                      0.0050020108 au        1579.5082 K
+Dipole moment:   -0.00000000   12.11598520    0.00000001au
+Dipole moment:   -0.00000000   30.79576510    0.00000003Debye
+MD step: 415
+Potential Energy:                   -7.8174623423 H         -212.7240 eV
+MD Kinetic Energy:                   0.0364191778 H            0.9910 eV
+Total MD Energy:                    -7.7810431645 H         -211.7330 eV
+MD Temperature:                      0.0048558904 au        1533.3671 K
+Dipole moment:   -0.00000000   12.10866797    0.00000001au
+Dipole moment:   -0.00000000   30.77716655    0.00000003Debye
+MD step: 420
+Potential Energy:                   -7.8164157640 H         -212.6955 eV
+MD Kinetic Energy:                   0.0348671102 H            0.9488 eV
+Total MD Energy:                    -7.7815486538 H         -211.7467 eV
+MD Temperature:                      0.0046489480 au        1468.0199 K
+Dipole moment:   -0.00000000   12.09809924    0.00000001au
+Dipole moment:   -0.00000000   30.75030351    0.00000003Debye
+MD step: 425
+Potential Energy:                   -7.8161037068 H         -212.6870 eV
+MD Kinetic Energy:                   0.0341088083 H            0.9281 eV
+Total MD Energy:                    -7.7819948985 H         -211.7589 eV
+MD Temperature:                      0.0045478411 au        1436.0929 K
+Dipole moment:   -0.00000000   12.08281843    0.00000001au
+Dipole moment:   -0.00000000   30.71146356    0.00000003Debye
+MD step: 430
+Potential Energy:                   -7.8168769134 H         -212.7080 eV
+MD Kinetic Energy:                   0.0344408777 H            0.9372 eV
+Total MD Energy:                    -7.7824360357 H         -211.7709 eV
+MD Temperature:                      0.0045921170 au        1450.0741 K
+Dipole moment:   -0.00000000   12.06324313    0.00000001au
+Dipole moment:   -0.00000000   30.66170810    0.00000003Debye
+MD step: 435
+Potential Energy:                   -7.8178391872 H         -212.7342 eV
+MD Kinetic Energy:                   0.0349344301 H            0.9506 eV
+Total MD Energy:                    -7.7829047571 H         -211.7836 eV
+MD Temperature:                      0.0046579240 au        1470.8543 K
+Dipole moment:   -0.00000000   12.04106277    0.00000001au
+Dipole moment:   -0.00000000   30.60533126    0.00000003Debye
+MD step: 440
+Potential Energy:                   -7.8177970650 H         -212.7331 eV
+MD Kinetic Energy:                   0.0344249405 H            0.9368 eV
+Total MD Energy:                    -7.7833721245 H         -211.7963 eV
+MD Temperature:                      0.0045899921 au        1449.4031 K
+Dipole moment:   -0.00000000   12.01843162    0.00000001au
+Dipole moment:   -0.00000000   30.54780860    0.00000003Debye
+MD step: 445
+Potential Energy:                   -7.8168542648 H         -212.7074 eV
+MD Kinetic Energy:                   0.0330711922 H            0.8999 eV
+Total MD Energy:                    -7.7837830726 H         -211.8075 eV
+MD Temperature:                      0.0044094923 au        1392.4059 K
+Dipole moment:   -0.00000000   11.99702719    0.00000001au
+Dipole moment:   -0.00000000   30.49340396    0.00000003Debye
+MD step: 450
+Potential Energy:                   -7.8165078651 H         -212.6980 eV
+MD Kinetic Energy:                   0.0323689079 H            0.8808 eV
+Total MD Energy:                    -7.7841389573 H         -211.8172 eV
+MD Temperature:                      0.0043158544 au        1362.8374 K
+Dipole moment:   -0.00000000   11.97729075    0.00000001au
+Dipole moment:   -0.00000000   30.44323895    0.00000003Debye
+MD step: 455
+Potential Energy:                   -7.8173230412 H         -212.7202 eV
+MD Kinetic Energy:                   0.0328251390 H            0.8932 eV
+Total MD Energy:                    -7.7844979022 H         -211.8270 eV
+MD Temperature:                      0.0043766852 au        1382.0462 K
+Dipole moment:   -0.00000000   11.95848359    0.00000001au
+Dipole moment:   -0.00000000   30.39543589    0.00000003Debye
+MD step: 460
+Potential Energy:                   -7.8179797306 H         -212.7381 eV
+MD Kinetic Energy:                   0.0330985327 H            0.9007 eV
+Total MD Energy:                    -7.7848811980 H         -211.8374 eV
+MD Temperature:                      0.0044131377 au        1393.5570 K
+Dipole moment:   -0.00000000   11.93966837    0.00000001au
+Dipole moment:   -0.00000000   30.34761238    0.00000003Debye
+MD step: 465
+Potential Energy:                   -7.8174870642 H         -212.7246 eV
+MD Kinetic Energy:                   0.0322423709 H            0.8774 eV
+Total MD Energy:                    -7.7852446934 H         -211.8473 eV
+MD Temperature:                      0.0042989828 au        1357.5098 K
+Dipole moment:   -0.00000000   11.92067679    0.00000001au
+Dipole moment:   -0.00000000   30.29934059    0.00000003Debye
+MD step: 470
+Potential Energy:                   -7.8165081417 H         -212.6980 eV
+MD Kinetic Energy:                   0.0309607912 H            0.8425 eV
+Total MD Energy:                    -7.7855473505 H         -211.8555 eV
+MD Temperature:                      0.0041281055 au        1303.5511 K
+Dipole moment:   -0.00000000   11.90225441    0.00000001au
+Dipole moment:   -0.00000000   30.25251556    0.00000003Debye
+MD step: 475
+Potential Energy:                   -7.8162319678 H         -212.6905 eV
+MD Kinetic Energy:                   0.0304287705 H            0.8280 eV
+Total MD Energy:                    -7.7858031973 H         -211.8625 eV
+MD Temperature:                      0.0040571694 au        1281.1512 K
+Dipole moment:   -0.00000000   11.88555915    0.00000001au
+Dipole moment:   -0.00000000   30.21008044    0.00000003Debye
+MD step: 480
+Potential Energy:                   -7.8169727748 H         -212.7107 eV
+MD Kinetic Energy:                   0.0309098585 H            0.8411 eV
+Total MD Energy:                    -7.7860629163 H         -211.8696 eV
+MD Temperature:                      0.0041213145 au        1301.4066 K
+Dipole moment:   -0.00000000   11.87148826    0.00000001au
+Dipole moment:   -0.00000000   30.17431581    0.00000003Debye
+MD step: 485
+Potential Energy:                   -7.8178638796 H         -212.7349 eV
+MD Kinetic Energy:                   0.0315077462 H            0.8574 eV
+Total MD Energy:                    -7.7863561334 H         -211.8775 eV
+MD Temperature:                      0.0042010328 au        1326.5797 K
+Dipole moment:   -0.00000000   11.86004480    0.00000001au
+Dipole moment:   -0.00000000   30.14522943    0.00000003Debye
+MD step: 490
+Potential Energy:                   -7.8177867365 H         -212.7328 eV
+MD Kinetic Energy:                   0.0311327380 H            0.8472 eV
+Total MD Energy:                    -7.7866539985 H         -211.8856 eV
+MD Temperature:                      0.0041510317 au        1310.7906 K
+Dipole moment:   -0.00000000   11.84986881    0.00000001au
+Dipole moment:   -0.00000000   30.11936465    0.00000003Debye
+MD step: 495
+Potential Energy:                   -7.8168815602 H         -212.7082 eV
+MD Kinetic Energy:                   0.0299771468 H            0.8157 eV
+Total MD Energy:                    -7.7869044135 H         -211.8925 eV
+MD Temperature:                      0.0039969529 au        1262.1364 K
+Dipole moment:   -0.00000000   11.83826407    0.00000001au
+Dipole moment:   -0.00000000   30.08986835    0.00000003Debye
+MD step: 500
+Potential Energy:                   -7.8165767354 H         -212.6999 eV
+MD Kinetic Energy:                   0.0294668551 H            0.8018 eV
+Total MD Energy:                    -7.7871098802 H         -211.8980 eV
+MD Temperature:                      0.0039289140 au        1240.6514 K
+Dipole moment:   -0.00000000   11.82221300    0.00000001au
+Dipole moment:   -0.00000000   30.04907059    0.00000003Debye

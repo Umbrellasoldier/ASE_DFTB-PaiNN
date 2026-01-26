@@ -1,0 +1,116 @@
+|===============================================================================
+|
+|  DFTB+ development version (commit: 3190a4a)
+|
+|  Copyright (C) 2006 - 2020  DFTB+ developers group
+|
+|===============================================================================
+|
+|  When publishing results obtained with DFTB+, please cite the following
+|  reference:
+|
+|  * DFTB+, a software package for efficient approximate density functional
+|    theory based atomistic simulations, J. Chem. Phys. 152, 124101 (2020).
+|    [doi: 10.1063/1.5143190]
+|
+|  You should also cite additional publications crediting the parametrization
+|  data you use. Please consult the documentation of the SK-files for the
+|  references.
+|
+|===============================================================================
+
+Reading input file 'dftb_in.hsd'
+Parser version: 9
+
+--------------------------------------------------------------------------------
+Reading SK-files:
+Done.
+WARNING!
+-> The following 2 node(s) have been ignored by the parser:
+(1)
+Path: dftbplusinput/Analysis
+Line: 8-10 (File: dftb_in.hsd)
+(2)
+Path: dftbplusinput/Hamiltonian/DFTB/MaxAngularMomentum
+Line: 28-31 (File: dftb_in.hsd)
+
+
+
+Processed input in HSD format written to 'dftb_pin.hsd'
+
+Starting initialization...
+--------------------------------------------------------------------------------
+OpenMP threads:              24
+Chosen random seed:          29014653
+Mode:                        Static calculation
+Self consistent charges:     Yes
+SCC-tolerance:                 0.100000E-05
+Max. scc iterations:                   1000
+Ewald alpha parameter:         0.350000E+00
+Shell resolved Hubbard:      No
+Spin polarisation:           No
+Nr. of up electrons:           256.000000
+Nr. of down electrons:         256.000000
+Periodic boundaries:         Yes
+Electronic solver:           Relatively robust
+Mixer:                       Broyden mixer
+Mixing parameter:                  0.200000
+Maximal SCC-cycles:                    1000
+Nr. of chrg. vec. in memory:              0
+Electronic temperature:        0.100000E-07 H      0.272114E-06 eV
+Initial charges:             Set automatically (system chrg:   0.000E+00)
+Included shells:             O:  s, p
+                             H:  s
+K-points and weights:           1:  0.000000  0.000000  0.000000     1.000000
+
+K-points in absolute space:     1:  0.000000  0.000000  0.000000
+
+Damped SCC                   Yes
+Damped species(s):           H                                                 
+Extra options:
+                             Mulliken analysis
+                             Force calculation
+Force type                   original
+
+--------------------------------------------------------------------------------
+
+***  Geometry step: 0
+
+ iSCC Total electronic   Diff electronic      SCC error    
+    1    0.00000000E+00    0.00000000E+00    0.88467066E+00
+    2   -0.26512855E+03   -0.26512855E+03    0.70957438E+00
+    3   -0.26513779E+03   -0.92413005E-02    0.12824550E+00
+    4   -0.26525223E+03   -0.11443653E+00    0.76415589E-01
+    5   -0.26525696E+03   -0.47346805E-02    0.40342405E-01
+    6   -0.26525788E+03   -0.91987506E-03    0.94449448E-02
+    7   -0.26525897E+03   -0.10873114E-02    0.57530478E-02
+    8   -0.26525900E+03   -0.28187930E-04    0.91122172E-03
+    9   -0.26525901E+03   -0.15198398E-04    0.48772381E-03
+   10   -0.26525901E+03   -0.36898427E-07    0.10641098E-03
+   11   -0.26525901E+03   -0.13725588E-06    0.35325914E-04
+   12   -0.26525901E+03   -0.22061499E-08    0.96837857E-05
+   13   -0.26525901E+03   -0.39722181E-09    0.25644918E-05
+   14   -0.26525901E+03   -0.21429969E-10    0.10319784E-05
+   15   -0.26525901E+03   -0.15916157E-11    0.41149456E-06
+>> Charges saved for restart in charges.bin
+
+Total Energy:                     -261.9739973486 H        -7128.6752 eV
+Extrapolated to 0K:               -261.9739973486 H        -7128.6752 eV
+Total Mermin free energy:         -261.9739973486 H        -7128.6752 eV
+Force related energy:             -261.9739973486 H        -7128.6752 eV
+
+Volume:                              0.126600E+05 au^3   0.187602E+04 A^3
+Pressure:                           -0.103209E-03 au    -0.303652E+10 Pa
+
+--------------------------------------------------------------------------------
+DFTB+ running times                          cpu [s]             wall clock [s]
+--------------------------------------------------------------------------------
+Global initialisation                  +     0.02  (  0.1%)      0.00  (  0.1%)
+Pre-SCC initialisation                 +     3.01  (  7.0%)      0.13  (  6.9%)
+SCC                                    +    31.14  ( 72.0%)      1.31  ( 68.5%)
+Post-SCC processing                    +     9.03  ( 20.9%)      0.47  ( 24.4%)
+Post-geometry optimisation             +     0.03  (  0.1%)      0.00  (  0.1%)
+--------------------------------------------------------------------------------
+Missing                                +     0.00  (  0.0%)      0.00  (  0.0%)
+Total                                  =    43.23  (100.0%)      1.92  (100.0%)
+--------------------------------------------------------------------------------

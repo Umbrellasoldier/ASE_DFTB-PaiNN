@@ -1,0 +1,90 @@
+ Fermi distribution function
+
+MD step: 500
+
+Coordinates of moved atoms (au):
+    1      0.00000000     -0.30074328     26.25233434
+    2     -0.00000000     -0.30074328    -26.25233434
+    3     -0.00000000     -0.70125898     24.46016223
+    4     -0.00000000      5.77808943     18.24246453
+    5      0.00000000     -0.70125898    -24.46016223
+    6     -0.00000000      5.77808944    -18.24246452
+
+ Total charge:    -0.00000000
+
+ Atomic gross charges (e)
+ Atom           Charge
+    1      -1.41877522
+    2      -1.41877522
+    3       0.41877525
+    4       0.99999997
+    5       0.41877525
+    6       0.99999997
+
+Nr. of electrons (up):     16.00000000
+Atom populations (up)
+ Atom       Population
+    1       7.41877522
+    2       7.41877522
+    3       0.58122475
+    4       0.00000003
+    5       0.58122475
+    6       0.00000003
+
+l-shell populations (up)
+ Atom Sh.   l       Population
+    1   1   0       1.88232586
+    1   2   1       5.53644937
+    2   1   0       1.88232586
+    2   2   1       5.53644937
+    3   1   0       0.58122475
+    4   1   0       0.00000003
+    5   1   0       0.58122475
+    6   1   0       0.00000003
+
+Orbital populations (up)
+ Atom Sh.   l   m       Population  Label
+    1   1   0   0       1.88232586  s
+    1   2   1  -1       1.97794989  p_y
+    1   2   1   0       1.55849948  p_z
+    1   2   1   1       2.00000000  p_x
+    2   1   0   0       1.88232586  s
+    2   2   1  -1       1.97794989  p_y
+    2   2   1   0       1.55849948  p_z
+    2   2   1   1       2.00000000  p_x
+    3   1   0   0       0.58122475  s
+    4   1   0   0       0.00000003  s
+    5   1   0   0       0.58122475  s
+    6   1   0   0       0.00000003  s
+
+Fermi level:                        -0.2853660352 H           -7.7652 eV
+Band energy:                        -7.8695058979 H         -214.1402 eV
+TS:                                  0.0000000000 H            0.0000 eV
+Band free energy (E-TS):            -7.8695058979 H         -214.1402 eV
+Extrapolated E(0K):                 -7.8695058979 H         -214.1402 eV
+Output electrons (q):     16.0000000000
+
+Energy H0:                          -7.8695058979 H         -214.1402 eV
+Total Electronic energy:            -7.8695058979 H         -214.1402 eV
+Repulsive energy:                    0.0529291626 H            1.4403 eV
+Total energy:                       -7.8165767354 H         -212.6999 eV
+Extrapolated to 0:                  -7.8165767354 H         -212.6999 eV
+Total Mermin free energy:           -7.8165767354 H         -212.6999 eV
+Force related energy:               -7.8165767354 H         -212.6999 eV
+
+Non-SCC calculation
+
+Full geometry written in geo_end.{xyz|gen}
+
+MD Kinetic Energy:                   0.0294668551 H
+Total MD Energy:                    -7.7871098802 H
+MD Temperature:                      0.0039289140 H         1240.6514 K
+MD Kinetic Energy:                   0.0294668551 H
+Total MD Energy:                    -7.7871098802 H         -211.8980 eV
+MD Temperature:                      0.0039289140 H         1240.6514 K
+
+Dipole moment:   -0.00000000   11.82221300    0.00000001 au
+Dipole moment:   -0.00000000   30.04907059    0.00000003 Debye
+
+Molecular dynamics completed
+

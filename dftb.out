@@ -1,0 +1,99 @@
+|===============================================================================
+|
+|  DFTB+ development version (commit: 3190a4a)
+|
+|  Copyright (C) 2006 - 2020  DFTB+ developers group
+|
+|===============================================================================
+|
+|  When publishing results obtained with DFTB+, please cite the following
+|  reference:
+|
+|  * DFTB+, a software package for efficient approximate density functional
+|    theory based atomistic simulations, J. Chem. Phys. 152, 124101 (2020).
+|    [doi: 10.1063/1.5143190]
+|
+|  You should also cite additional publications crediting the parametrization
+|  data you use. Please consult the documentation of the SK-files for the
+|  references.
+|
+|===============================================================================
+
+Reading input file 'dftb_in.hsd'
+Parser version: 9
+
+--------------------------------------------------------------------------------
+***  Converting input from parser version  1 to parser version  9 ...
+WARNING!
+-> Calculations are not orbital resolved per default any more. Keyword 'OrbitalResolvedSCC' added.
+Path: dftbplusinput/Hamiltonian/DFTB/OrbitalResolvedSCC
+
+WARNING!
+-> Adding legacy step size for finite difference differentiation
+Path: dftbplusinput/Hamiltonian/DFTB/Differentiation
+
+WARNING!
+-> Keyword converted to 'ShellResolvedSCC'.
+Path: dftbplusinput/Hamiltonian/DFTB/OrbitalResolvedSCC
+
+***  Done.
+
+Reading SK-files:
+Done.
+
+
+Processed input in HSD format written to 'dftb_pin.hsd'
+
+Starting initialization...
+--------------------------------------------------------------------------------
+OpenMP threads:              24
+Chosen random seed:          1789496433
+Mode:                        Static calculation
+Self consistent charges:     Yes
+SCC-tolerance:                 0.100000E-07
+Max. scc iterations:                    100
+Shell resolved Hubbard:      Yes
+Spin polarisation:           No
+Nr. of up electrons:             4.000000
+Nr. of down electrons:           4.000000
+Periodic boundaries:         No
+Electronic solver:           Relatively robust
+Mixer:                       Broyden mixer
+Mixing parameter:                  0.200000
+Maximal SCC-cycles:                     100
+Nr. of chrg. vec. in memory:              0
+Electronic temperature:        0.100000E-07 H      0.272114E-06 eV
+Initial charges:             Set automatically (system chrg:   0.000E+00)
+Included shells:             O:  s, p
+                             H:  s
+Extra options:
+                             Mulliken analysis
+
+--------------------------------------------------------------------------------
+
+***  Geometry step: 0
+
+ iSCC Total electronic   Diff electronic      SCC error    
+    1    0.00000000E+00    0.00000000E+00    0.78915413E+00
+    2   -0.41058292E+01   -0.41058292E+01    0.58462912E+00
+    3   -0.41092449E+01   -0.34157298E-02    0.46119572E-02
+    4   -0.41134858E+01   -0.42409062E-02    0.33741634E-04
+    5   -0.41134861E+01   -0.27023293E-06    0.13163568E-08
+>> Charges saved for restart in charges.bin
+
+Total Energy:                       -4.0587742208 H         -110.4449 eV
+Extrapolated to 0K:                 -4.0587742208 H         -110.4449 eV
+Total Mermin free energy:           -4.0587742208 H         -110.4449 eV
+Force related energy:               -4.0587742208 H         -110.4449 eV
+
+
+--------------------------------------------------------------------------------
+DFTB+ running times                          cpu [s]             wall clock [s]
+--------------------------------------------------------------------------------
+Global initialisation                  +     0.02  (  0.8%)      0.00  (  0.8%)
+Pre-SCC initialisation                 +     1.90  ( 71.0%)      0.08  ( 66.9%)
+SCC                                    +     0.75  ( 28.2%)      0.04  ( 32.3%)
+--------------------------------------------------------------------------------
+Missing                                +     0.00  (  0.0%)      0.00  (  0.0%)
+Total                                  =     2.67  (100.0%)      0.12  (100.0%)
+--------------------------------------------------------------------------------
