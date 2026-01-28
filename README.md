@@ -1,5 +1,36 @@
 # ASE_DFTB-PaiNN
 
+## 2026年1月28日：Delta-Learning NPT 模拟设置与分析
+
+### 1. 模拟设置 (Simulation Settings)
+针对 Delta-Learning 策略配置了混合计算器并运行了 NPT 模拟，详细设置如下：
+
+*   **混合计算器 (SumCalculator)**:
+    *   **基线部分 (Baseline)**: 使用 `DFTB+` 结合 `DFTD3` 修正。
+        *   **Hamiltonian 设置**: 开启 SCC (`SCCTolerance=1e-6`)、三阶修正 (`ThirdOrder='Yes'`)、Hubbard 导数修正、Ewald 参数 (`0.35`) 以及特定的最大角动量设置 (H:s, O:p)。
+        *   **K点设置**: 明确指定 `kpts=(1, 1, 1)` (Gamma点)，确保周期性体系计算的稳定性。
+        *   **输出控制**: 激活了 `Options_WriteDetailedOut` 和 `Options_WriteResultsTag`。
+    *   **修正部分 (Delta Model)**: 加载了 `dset_2000_delta` 版 PaiNN 模型。
+        *   **键名映射**: 设置 `energy_key='energy'` 和 `force_key='forces'`，对接该模型的 Delta 修正项。
+        *   **应力计算**: 在 `SpkCalculator` 中激活了 `stress_key='stress'`。
+*   **MD 系综设置**:
+    *   使用 `ase.md.npt.NPT` 恒温恒压器。
+    *   **环境参数**: 目标温度 `300.0 K`，目标压力 `1.01325 bar`。
+    *   **动力学控制**: 
+        *   时间步长 **`0.1 fs`**。
+        *   恒温器耦合常数 `ttime=200 fs`。
+        *   恒压器耦合常数 `pfactor=50000 fs^2` (采用温和参数以防止数值崩溃)。
+    *   **初始状态**: 读取之前优化的 `optimized_structure.xyz`。
+
+### 2. 模拟结果分析
+*   **执行情况**: 模拟顺利运行并完成了预设的 2000 步演化。
+*   **热力学表现**: 
+    *   **压力振荡**: 系统压力在 **-716.2 bar** 至 **19,144.8 bar** 之间发生剧烈非物理震荡，完全无法稳定在目标大气压附近。
+    *   **温度失控**: 初始温度由 313.2 K 迅速跌落，最终维持在 **191.4 K** 左右，未能达到 300 K 的目标平衡态。
+*   **核心结论**: 结果再次定量验证了：由于 PaiNN 模型（含 Delta 模型）**未经过应力 (stress) 数据训练**，其输出的应力张量不具备物理意义，导致基于该信号的 NPT 系综调节失效。
+
+---
+
 ## 2026年1月27日：NPT模拟调试与修复纪要
 
 今日围绕 `ase_painn/test_dynamic/NPT/test_dynamic_NPT.py` 脚本的 NPT 动力学模拟进行了深入的调试，解决了一系列从软件配置到物理模拟稳定性的问题。
