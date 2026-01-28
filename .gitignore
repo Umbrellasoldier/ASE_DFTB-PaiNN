@@ -207,4 +207,35 @@ pyrightconfig.json
 .history
 .ionide
 
+### Molecular Dynamics & DFT Outputs ###
+# Trajectories and large structure files
+*.xyz
+*.traj
+*.trj
+*.xtc
+*.dcd
+*.pos
+*.gen
+
+# Calculation output and log files
+*.out
+*.log
+*.detailed.out
+detailed.out
+info.log
+md.log
+
+# Large binary data, checkpoints, and restart files
+*.ckpt
+*.bin
+*.wfn
+*.wfn.bak-*
+last.ckpt
+charges.bin
+
+# Temporary calculation directories and labels
+h2o_dftb/
+TMP_project_name*
+PREFIX.out
+
 # End of https://www.toptal.com/developers/gitignore/api/python,linux,visualstudiocode
