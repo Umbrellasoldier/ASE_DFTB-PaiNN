@@ -99,7 +99,7 @@ atoms.calc = calc
 # Simulation Parameters
 TEMP_K = 300.0
 TIMESTEP = 0.1 * units.fs  # Stable step for NVT
-FRICTION = 0.01            # Friction coefficient (atomic units), typical range 0.01-0.02
+FRICTION = 0.1            # Friction coefficient (atomic units), typical range 0.01-0.02
 
 # Initialize Velocities
 MaxwellBoltzmannDistribution(atoms, temperature_K=TEMP_K)
@@ -155,7 +155,7 @@ print(f"Friction:    {FRICTION}")
 print("-" * 60)
 
 # Run for 2000 steps (1 ps)
-dyn.run(steps=2000)
+dyn.run(steps=20000)
 
 print("-" * 60)
 print("NVT simulation finished!")

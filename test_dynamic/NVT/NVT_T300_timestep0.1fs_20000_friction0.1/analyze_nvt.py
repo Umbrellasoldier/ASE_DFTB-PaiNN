@@ -39,8 +39,16 @@ def plot_results(steps, temps, etots, epots, ekins):
     
     # 1. Temperature Plot
     plt.figure(figsize=(10, 6))
-    plt.plot(steps, temps, label='Temperature', color='blue', linewidth=1)
+    plt.plot(steps, temps, label='Temperature', color='blue', linewidth=0.8, alpha=0.8)
     plt.axhline(y=300, color='r', linestyle='--', label='Target (300K)')
+    
+    # Calculate moving average (window=100 steps)
+    window = 100
+    if len(temps) > window:
+        weights = np.repeat(1.0, window) / window
+        sma = np.convolve(temps, weights, 'valid')
+        plt.plot(steps[window-1:], sma, color='orange', linewidth=2, label=f'Moving Avg ({window} steps)')
+
     plt.xlabel('Step')
     plt.ylabel('Temperature [K]')
     plt.title('NVT Simulation: Temperature vs Step')
@@ -53,8 +61,7 @@ def plot_results(steps, temps, etots, epots, ekins):
     plt.figure(figsize=(10, 6))
     plt.plot(steps, etots, label='Total Energy', color='black', linewidth=1.5)
     plt.plot(steps, epots, label='Potential Energy', color='green', linewidth=1)
-    # Ekin is much smaller, maybe plot on twin axis or separate, but for overview this is fine
-    # or just shift it to see fluctuations. Let's keep it simple.
+    
     plt.xlabel('Step')
     plt.ylabel('Energy [eV]')
     plt.title('NVT Simulation: Energy vs Step')
@@ -65,12 +72,17 @@ def plot_results(steps, temps, etots, epots, ekins):
 
     print(f"Plots saved to {OUTPUT_PREFIX}_temperature.png and {OUTPUT_PREFIX}_energy.png")
 
-    # Statistics
-    avg_temp = np.mean(temps)
-    std_temp = np.std(temps)
-    print(f"\nStatistics (over {len(steps)} steps):")
-    print(f"Average Temperature: {avg_temp:.2f} +/- {std_temp:.2f} K")
-    print(f"Final Total Energy:  {etots[-1]:.4f} eV")
+    # Statistics (Last 5000 steps if available, else last 20%)
+    n_stats = min(5000, int(len(steps) * 0.2))
+    if n_stats > 0:
+        avg_temp = np.mean(temps[-n_stats:])
+        std_temp = np.std(temps[-n_stats:])
+        drift_etot = (etots[-1] - etots[-n_stats]) / (steps[-1] - steps[-n_stats]) * 1000 # eV/1000steps
+        
+        print(f"\nStatistics (Last {n_stats} steps):")
+        print(f"Average Temperature: {avg_temp:.2f} +/- {std_temp:.2f} K")
+        print(f"Final Total Energy:  {etots[-1]:.4f} eV")
+        print(f"Est. Energy Drift:   {drift_etot:.5f} eV/1000steps")
 
 if __name__ == "__main__":
     try:

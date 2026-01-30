@@ -1,5 +1,26 @@
 # ASE_DFTB-PaiNN
 
+## 2026年1月30日：NVT 参数微调与海报制作
+
+### 1. Langevin 恒温器参数微调
+为了进一步优化 NVT 模拟的温度控制精度，我们在 20,000 步的长轨迹上对比了不同摩擦系数 (`friction`) 的表现。
+*   **测试 A**: `friction = 0.1` (atomic units)
+    *   **平均温度**: 313.06 K (±16.45 K)
+    *   **表现**: 稳定，但略微过热 (~13 K)。
+*   **测试 B**: `friction = 0.05` (atomic units)
+    *   **平均温度**: 311.65 K (±14.47 K)
+    *   **表现**: 温度控制更接近 300 K 目标，且温度涨落标准差减小，系统弛豫更加自然。
+*   **结论**: 确定 **`friction=0.05`** 配合 **`dt=0.1 fs`** 为当前体系的最佳生产参数。该组合在保证数值稳定性的同时，提供了更精确的热力学系综采样。
+
+### 2. 科研海报素材整理
+基于项目进展，完成了 Delta-PaiNN 接口开发工作的阶段性总结，并整理了海报制作所需的文字素材，涵盖：
+*   **Introduction**: 阐述 Delta-Learning 结合 DFTB 高效与 MLP 精度的背景。
+*   **Roadmap**: 总结了从 LAMMPS Python 接口 -> MLIAP 插件 -> ASE 混合计算器的技术演进路线。
+*   **Results**: 展示了最终基于 ASE 方案实现的 Minimize、NVE 及 NVT 模拟的稳定性结果。
+*   **Future Work**: 提出了分块机器学习势 (Fragment-based MLP) 与长程静电 (Electrostatics) 的改进方向。
+
+---
+
 ## 2026年1月29日：NVT 模拟实现与结果评估
 
 ### 1. NVT 动力学模拟实现 (Langevin 系综)
