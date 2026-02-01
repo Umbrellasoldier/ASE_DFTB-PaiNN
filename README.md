@@ -1,5 +1,45 @@
 # ASE_DFTB-PaiNN
 
+## 2026年2月1日：本周工作总结 (Weekly Report)
+
+本周重点完成了 Delta-Learning 混合计算器 (DFTB+ & PaiNN) 的接口调试与动力学稳定性验证。经历了从 NPT 到 NVT 系综的策略调整，解决了模型加载接口不兼容、应力计算发散等核心技术难题，最终确立了稳定的生产模拟参数。
+
+### 1. 核心技术攻关 (Key Technical Fixes)
+*   **模型加载兼容性 (Jan 27)**:
+    *   **问题**: `SpkCalculator` 无法直接解析 PyTorch Lightning 保存的 `.ckpt` 检查点文件。
+    *   **解决**: 实施“猴子补丁” (Monkey Patch)，重写加载逻辑，实现了模型权重与 Delta 接口的正确对接。
+*   **模拟稳定性修复 (Jan 27)**:
+    *   **几何优化**: 在动力学模拟前增加 `QuasiNewton` 结构优化步骤，消除初始高能态。
+    *   **参数修正**: 修正了 NPT 恒压器 `pfactor` 的量纲错误，防止了非物理的体积剧变。
+
+### 2. 模拟策略转型: 从 NPT 到 NVT (Strategy Transition)
+*   **NPT 方案否决 (Jan 28)**:
+    *   测试表明，由于 PaiNN Delta 模型**未包含应力 (Stress) 训练数据**，导致系统在 NPT 系综下压强剧烈震荡 (-716 bar ~ 19,144 bar)，无法维持物理稳定。
+*   **NVT 方案确立 (Jan 29)**:
+    *   转向 **Langevin 恒温器** (NVT)，通过控制体积规避了应力计算的不准确性。
+    *   开发了自动化分析工具 `analyze_nvt.py` 用于快速评估轨迹质量。
+
+### 3. 最终参数与结果可视化 (Final Results & Visualization)
+经过对摩擦系数 (`friction`) 和时间步长 (`dt`) 的微调 (Jan 30)，确定最佳生产参数为：
+*   **Time Step**: `0.1 fs`
+*   **Friction**: `0.05 atomic units`
+*   **Target T**: `300 K`
+
+#### A. 温度控制 (Temperature Stability)
+![Temperature Analysis](test_dynamic/NVT/NVT_T300_timestep0.1fs_20000_friction0.05/nvt_analysis_temperature.png)
+*   **指标**: 平均温度 **311.65 K** (标准差 ±14.47 K)。
+*   **评价**: 相比 `friction=0.1` 的过热现象，该参数组合在 20,000 步的长轨迹中展现了更优的热力学采样精度，温度涨落符合物理预期。
+
+#### B. 能量守恒 (Energy Conservation)
+![Energy Analysis](test_dynamic/NVT/NVT_T300_timestep0.1fs_20000_friction0.05/nvt_analysis_energy.png)
+*   **评价**: 混合计算器在长轨迹下保持了极佳的数值稳定性，无能量发散或非物理漂移。
+
+### 4. 产出物 (Deliverables)
+*   **代码**: 完整的 Delta-PaiNN 接口及 NVT 自动化测试脚本。
+*   **展示**: 完成了基于上述技术路线与结果的科研海报素材整理。
+
+---
+
 ## 2026年1月30日：NVT 参数微调与海报制作
 
 ### 1. Langevin 恒温器参数微调
