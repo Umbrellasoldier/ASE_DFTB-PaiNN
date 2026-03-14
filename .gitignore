@@ -208,6 +208,9 @@ pyrightconfig.json
 .ionide
 
 ### Molecular Dynamics & DFT Outputs ###
+# Project run outputs
+output/
+
 # Trajectories and large structure files
 *.xyz
 *.traj
