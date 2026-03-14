@@ -1,0 +1,544 @@
+"""
+run_workflow.py —— 统一工作流入口
+
+默认工作流：minimize -> nve -> nvt
+可选阶段：npt（需在 WORKFLOW_STAGES 中显式加入）
+
+运行方式：
+    cd /home/caoxiangyu/delta_painn_lammps/ase_painn/src/
+    python simulation/run_workflow.py
+    python simulation/run_workflow.py --resume-dir /path/to/output/..._workflow
+"""
+
+import argparse
+import json
+import os
+import sys
+import time
+from datetime import datetime
+
+_sim_dir = os.path.dirname(os.path.abspath(__file__))
+_src_dir = os.path.dirname(_sim_dir)
+sys.path.insert(0, _src_dir)
+
+import config
+from analysis.analyze import analyze_npt, analyze_nve, analyze_nvt
+from simulation.calculators import checkpoint_basename, create_output_dir, setup_environment
+from simulation.settings import initialize_settings_snapshot, load_settings_snapshot, update_settings_snapshot
+from simulation.run_minimize import run_minimize_stage
+from simulation.run_npt import run_npt_stage
+from simulation.run_nve import run_nve_stage
+from simulation.run_nvt import run_nvt_stage
+
+_STAGE_ORDER = ['minimize', 'nve', 'nvt', 'npt']
+_STATUS_FILE_NAME = 'workflow_status.json'
+_STAGE_RUNNERS = {
+    'minimize': run_minimize_stage,
+    'nve': run_nve_stage,
+    'nvt': run_nvt_stage,
+    'npt': run_npt_stage,
+}
+_STAGE_DEFAULT_INPUTS = {
+    'minimize': lambda: config.MINIMIZE_INPUT_STRUCTURE,
+    'nve': lambda: config.NVE_INPUT_STRUCTURE,
+    'nvt': lambda: config.NVT_INPUT_STRUCTURE,
+    'npt': lambda: config.NPT_INPUT_STRUCTURE,
+}
+
+
+def _now_iso():
+    return datetime.now().isoformat(timespec='seconds')
+
+
+def _status_file(workflow_dir):
+    return os.path.join(workflow_dir, _STATUS_FILE_NAME)
+
+
+def _stage_dir_name(index, stage):
+    return f'{index:02d}_{stage}'
+
+
+def _validate_stages(stages):
+    if not stages:
+        raise ValueError('WORKFLOW_STAGES 不能为空。')
+    if len(set(stages)) != len(stages):
+        raise ValueError(f'WORKFLOW_STAGES 不能包含重复阶段：{stages}')
+    unknown = [stage for stage in stages if stage not in _STAGE_ORDER]
+    if unknown:
+        raise ValueError(f'WORKFLOW_STAGES 包含未知阶段：{unknown}')
+    indices = [_STAGE_ORDER.index(stage) for stage in stages]
+    if indices != sorted(indices):
+        raise ValueError(f'WORKFLOW_STAGES 必须遵循顺序 {_STAGE_ORDER}，当前为 {stages}')
+    return stages
+
+
+def _load_status(status_path):
+    with open(status_path, 'r', encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def _save_status(status_path, status):
+    status['updated_at'] = _now_iso()
+    with open(status_path, 'w', encoding='utf-8') as handle:
+        json.dump(status, handle, indent=2, ensure_ascii=False)
+
+
+def _initial_status(workflow_dir, stages):
+    stage_records = {}
+    for index, stage in enumerate(stages, start=1):
+        stage_records[stage] = {
+            'index': index,
+            'directory': os.path.join(workflow_dir, _stage_dir_name(index, stage)),
+            'status': 'pending',
+            'result': None,
+            'analysis': None,
+            'gate': None,
+            'error': None,
+            'started_at': None,
+            'completed_at': None,
+        }
+
+    timestamp = _now_iso()
+    return {
+        'workflow_dir': workflow_dir,
+        'workflow_name': config.WORKFLOW_ROOT_NAME,
+        'created_at': timestamp,
+        'updated_at': timestamp,
+        'completed': False,
+        'current_stage': None,
+        'stage_order': stages,
+        'stages': stage_records,
+    }
+
+
+def _load_or_init_status(workflow_dir, stages):
+    status_path = _status_file(workflow_dir)
+    if os.path.isfile(status_path):
+        status = _load_status(status_path)
+        existing = status.get('stage_order', [])
+        if existing != stages:
+            raise ValueError(
+                f'恢复工作流时发现阶段列表不一致：状态文件为 {existing}，当前配置为 {stages}'
+            )
+        return status
+    status = _initial_status(workflow_dir, stages)
+    _save_status(status_path, status)
+    return status
+
+
+def _prepare_workflow_dir(resume_dir=None, resume=True):
+    if resume and resume_dir:
+        workflow_dir = os.path.abspath(resume_dir)
+        if not os.path.isdir(workflow_dir):
+            raise FileNotFoundError(f'指定的恢复目录不存在：{workflow_dir}')
+        status_path = _status_file(workflow_dir)
+        if not os.path.isfile(status_path):
+            raise FileNotFoundError(f'恢复目录中未找到状态文件：{status_path}')
+        return workflow_dir
+    return create_output_dir(config.WORKFLOW_ROOT_NAME)
+
+
+def _analysis_output_dir(stage_dir):
+    return os.path.join(stage_dir, 'analysis')
+
+
+def _default_input_for(stage):
+    return _STAGE_DEFAULT_INPUTS[stage]()
+
+
+def _default_checkpoint_for(stage_dir):
+    return os.path.join(stage_dir, checkpoint_basename())
+
+
+def _workflow_snapshot_outputs(status_path, status):
+    return {
+        'workflow_status_file': status_path,
+        'stage_directories': {stage: info['directory'] for stage, info in status['stages'].items()},
+        'stage_statuses': {stage: info['status'] for stage, info in status['stages'].items()},
+        'completed_stages': [stage for stage, info in status['stages'].items() if info['status'] == 'completed'],
+        'failed_stages': [stage for stage, info in status['stages'].items() if info['status'] == 'failed'],
+    }
+
+
+def _run_stage_analysis(stage, stage_result):
+    log_file = stage_result.get('log_file')
+    if not log_file:
+        return None
+
+    analysis_dir = _analysis_output_dir(stage_result['output_dir'])
+    generate_plots = bool(config.WORKFLOW_ENABLE_ANALYSIS)
+    skip = config.ANALYZE_SKIP_STEPS
+
+    if stage == 'nve':
+        return analyze_nve(log_file, skip, output_dir=analysis_dir, generate_plots=generate_plots)
+    if stage == 'nvt':
+        return analyze_nvt(log_file, skip, output_dir=analysis_dir, generate_plots=generate_plots)
+    if stage == 'npt':
+        return analyze_npt(log_file, skip, output_dir=analysis_dir, generate_plots=generate_plots)
+    return None
+
+
+def _evaluate_gate(stage, stage_result, analysis_result):
+    if stage == 'minimize':
+        structure_file = stage_result.get('structure_file')
+        passed = bool(stage_result.get('success')) and bool(structure_file) and os.path.isfile(structure_file)
+        reason = f'输出结构存在：{structure_file}' if passed else '未找到优化后的结构文件。'
+        return {
+            'passed': passed,
+            'criterion': '优化成功且输出结构存在',
+            'observed': structure_file,
+            'reason': reason,
+        }
+
+    if stage == 'nve':
+        r_value = analysis_result['r']
+        passed = r_value < config.WORKFLOW_NVE_MAX_R
+        return {
+            'passed': passed,
+            'criterion': f'R < {config.WORKFLOW_NVE_MAX_R:.1e}',
+            'observed': r_value,
+            'reason': f"R = {r_value:.5f}",
+        }
+
+    if stage == 'nvt':
+        temp_mean = analysis_result['temp_mean']
+        deviation = analysis_result['temp_deviation_ratio']
+        passed = deviation <= config.WORKFLOW_NVT_MAX_TEMP_DEVIATION_RATIO
+        return {
+            'passed': passed,
+            'criterion': f'平均温度偏差 <= {config.WORKFLOW_NVT_MAX_TEMP_DEVIATION_RATIO:.0%}',
+            'observed': temp_mean,
+            'reason': f"T_avg = {temp_mean:.2f} K，偏差 = {deviation:.2%}",
+        }
+
+    if stage == 'npt':
+        temp_mean = analysis_result['temp_mean']
+        pressure_mean = analysis_result['pressure_mean']
+        temp_deviation = analysis_result['temp_deviation_ratio']
+        pressure_deviation = analysis_result['pressure_deviation_ratio']
+        passed = (
+            temp_deviation <= config.WORKFLOW_NPT_MAX_TEMP_DEVIATION_RATIO
+            and pressure_deviation <= config.WORKFLOW_NPT_MAX_PRESSURE_DEVIATION_RATIO
+        )
+        return {
+            'passed': passed,
+            'criterion': (
+                f'平均温度偏差 <= {config.WORKFLOW_NPT_MAX_TEMP_DEVIATION_RATIO:.0%} 且 '
+                f'平均压强偏差 <= {config.WORKFLOW_NPT_MAX_PRESSURE_DEVIATION_RATIO:.0%}'
+            ),
+            'observed': {
+                'temp_mean': temp_mean,
+                'pressure_mean': pressure_mean,
+            },
+            'reason': (
+                f'T_avg = {temp_mean:.2f} K（偏差 {temp_deviation:.2%}），'
+                f'P_avg = {pressure_mean:.2f} bar（偏差 {pressure_deviation:.2%}）'
+            ),
+        }
+
+    raise ValueError(f'未知阶段：{stage}')
+
+
+def _stage_input(stage, previous_structure):
+    if previous_structure and os.path.isfile(previous_structure):
+        return previous_structure
+    return _default_input_for(stage)
+
+
+def _completed_structure(stage_info):
+    result = stage_info.get('result') or {}
+    structure_file = result.get('structure_file')
+    if structure_file and os.path.isfile(structure_file):
+        return structure_file
+    return None
+
+
+def _run_stage(stage, input_file, stage_dir, checkpoint_file, resume_stage, environment):
+    if stage == 'minimize':
+        return run_minimize_stage(
+            input_file=input_file,
+            output_dir=stage_dir,
+            show_guidance=False,
+            environment=environment,
+        )
+    return _STAGE_RUNNERS[stage](
+        input_file=input_file,
+        output_dir=stage_dir,
+        restart_from=resume_stage,
+        checkpoint_file=checkpoint_file,
+        show_guidance=False,
+        environment=environment,
+    )
+
+
+def run_workflow(resume_dir=None, resume=None, environment=None):
+    environment = environment or setup_environment(echo=False)
+    workflow_started = time.time()
+    stages = _validate_stages(list(config.WORKFLOW_STAGES))
+    resume_enabled = config.WORKFLOW_RESUME if resume is None else resume
+    workflow_dir = _prepare_workflow_dir(resume_dir=resume_dir, resume=resume_enabled)
+    status = _load_or_init_status(workflow_dir, stages)
+    status_path = _status_file(workflow_dir)
+    snapshot_task_config = {
+        'stages': stages,
+        'resume_enabled': resume_enabled,
+        'stop_on_failure': config.WORKFLOW_STOP_ON_FAILURE,
+        'enable_analysis': config.WORKFLOW_ENABLE_ANALYSIS,
+        'nve_max_r': config.WORKFLOW_NVE_MAX_R,
+        'nvt_max_temp_deviation_ratio': config.WORKFLOW_NVT_MAX_TEMP_DEVIATION_RATIO,
+        'npt_max_temp_deviation_ratio': config.WORKFLOW_NPT_MAX_TEMP_DEVIATION_RATIO,
+        'npt_max_pressure_deviation_ratio': config.WORKFLOW_NPT_MAX_PRESSURE_DEVIATION_RATIO,
+    }
+    snapshot_inputs = {
+        'resume_dir': resume_dir,
+        'configured_resume_dir': config.WORKFLOW_RESUME_DIRECTORY,
+    }
+    snapshot_outputs = _workflow_snapshot_outputs(status_path, status)
+    if load_settings_snapshot(workflow_dir):
+        update_settings_snapshot(
+            workflow_dir,
+            environment=environment,
+            task_config=snapshot_task_config,
+            inputs=snapshot_inputs,
+            outputs=snapshot_outputs,
+            status={
+                'state': 'running',
+                'current_stage': status.get('current_stage'),
+                'completed': status.get('completed', False),
+                'completed_at': None,
+                'error': None,
+            },
+            metadata={'task_name': 'workflow', 'source': 'workflow'},
+        )
+    else:
+        initialize_settings_snapshot(
+            output_dir=workflow_dir,
+            task_name='workflow',
+            environment=environment,
+            task_config=snapshot_task_config,
+            inputs=snapshot_inputs,
+            outputs=snapshot_outputs,
+            status={
+                'state': 'running',
+                'current_stage': status.get('current_stage'),
+                'completed': status.get('completed', False),
+            },
+            metadata={'source': 'workflow'},
+        )
+
+    print('=' * 60)
+    print('工作流配置')
+    print(f'  工作流目录: {workflow_dir}')
+    print(f'  阶段顺序:   {" -> ".join(stages)}')
+    print(f'  自动分析:   {config.WORKFLOW_ENABLE_ANALYSIS}')
+    print(f'  断点续跑:   {resume_enabled}')
+    print(f'  失败即停:   {config.WORKFLOW_STOP_ON_FAILURE}')
+    print('=' * 60)
+
+    previous_structure = None
+    for stage in stages:
+        stage_info = status['stages'][stage]
+        if stage_info['status'] == 'completed':
+            structure_file = _completed_structure(stage_info)
+            if structure_file:
+                previous_structure = structure_file
+                print(f'[SKIP] {stage} 已完成：{stage_info["directory"]}')
+                update_settings_snapshot(
+                    workflow_dir,
+                    outputs=_workflow_snapshot_outputs(status_path, status),
+                    status={
+                        'state': 'running',
+                        'current_stage': None,
+                        'completed': status.get('completed', False),
+                    },
+                )
+                continue
+            stage_info['status'] = 'pending'
+            stage_info['error'] = '状态文件显示已完成，但输出结构缺失，已重置为 pending。'
+
+    _save_status(status_path, status)
+
+    for stage in stages:
+        stage_info = status['stages'][stage]
+        if stage_info['status'] == 'completed':
+            previous_structure = _completed_structure(stage_info) or previous_structure
+            continue
+
+        stage_dir = stage_info['directory']
+        os.makedirs(stage_dir, exist_ok=True)
+        checkpoint_file = _default_checkpoint_for(stage_dir)
+        input_file = _stage_input(stage, previous_structure)
+        resume_stage = checkpoint_file if resume_enabled and stage != 'minimize' and os.path.isfile(checkpoint_file) else None
+
+        print(f'\n[RUN] {stage} -> {stage_dir}')
+        stage_info['status'] = 'running'
+        stage_info['started_at'] = _now_iso()
+        stage_info['completed_at'] = None
+        stage_info['error'] = None
+        stage_info['result'] = None
+        stage_info['analysis'] = None
+        stage_info['gate'] = None
+        status['current_stage'] = stage
+        _save_status(status_path, status)
+        update_settings_snapshot(
+            workflow_dir,
+            outputs=_workflow_snapshot_outputs(status_path, status),
+            status={
+                'state': 'running',
+                'current_stage': stage,
+                'completed': False,
+            },
+        )
+
+        try:
+            stage_result = _run_stage(stage, input_file, stage_dir, checkpoint_file, resume_stage, environment)
+            analysis_result = _run_stage_analysis(stage, stage_result)
+            gate_result = _evaluate_gate(stage, stage_result, analysis_result)
+
+            stage_result['analysis'] = analysis_result
+            stage_result['gate'] = gate_result
+            stage_info['result'] = stage_result
+            stage_info['analysis'] = analysis_result
+            stage_info['gate'] = gate_result
+            stage_info['completed_at'] = _now_iso()
+            stage_info['status'] = 'completed' if gate_result['passed'] else 'failed'
+            _save_status(status_path, status)
+            update_settings_snapshot(
+                stage_dir,
+                outputs={
+                    'analysis_output_dir': analysis_result.get('output_dir') if analysis_result else None,
+                    'analysis': analysis_result,
+                    'gate': gate_result,
+                    'workflow_stage_directory': stage_dir,
+                    'workflow_checkpoint_file': checkpoint_file,
+                },
+                status={
+                    'state': 'completed' if gate_result['passed'] else 'failed',
+                    'completed_at': stage_info['completed_at'],
+                    'workflow_gate_passed': gate_result['passed'],
+                    'workflow_gate_reason': gate_result['reason'],
+                    'workflow_error': None,
+                },
+            )
+            update_settings_snapshot(
+                workflow_dir,
+                outputs=_workflow_snapshot_outputs(status_path, status),
+                status={
+                    'state': 'running',
+                    'current_stage': stage if not gate_result['passed'] and config.WORKFLOW_STOP_ON_FAILURE else None,
+                    'completed': False,
+                },
+            )
+
+            if not gate_result['passed']:
+                message = f"阶段 {stage} 未通过门控：{gate_result['reason']}"
+                if config.WORKFLOW_STOP_ON_FAILURE:
+                    update_settings_snapshot(
+                        workflow_dir,
+                        outputs=_workflow_snapshot_outputs(status_path, status),
+                        status={
+                            'state': 'failed',
+                            'current_stage': stage,
+                            'completed': False,
+                            'elapsed_seconds': round(time.time() - workflow_started, 6),
+                            'error': message,
+                        },
+                    )
+                    raise RuntimeError(message)
+                print(f'[FAIL] {message}')
+                continue
+
+            previous_structure = stage_result.get('structure_file') or previous_structure
+            print(f'[PASS] {stage}: {gate_result["reason"]}')
+        except Exception as exc:
+            stage_info['status'] = 'failed'
+            stage_info['completed_at'] = _now_iso()
+            stage_info['error'] = str(exc)
+            _save_status(status_path, status)
+            update_settings_snapshot(
+                stage_dir,
+                outputs={
+                    'workflow_stage_directory': stage_dir,
+                    'workflow_checkpoint_file': checkpoint_file,
+                },
+                status={
+                    'state': 'failed',
+                    'completed_at': stage_info['completed_at'],
+                    'workflow_error': str(exc),
+                },
+            )
+            if config.WORKFLOW_STOP_ON_FAILURE:
+                status['current_stage'] = stage
+                _save_status(status_path, status)
+                update_settings_snapshot(
+                    workflow_dir,
+                    outputs=_workflow_snapshot_outputs(status_path, status),
+                    status={
+                        'state': 'failed',
+                        'current_stage': stage,
+                        'completed': False,
+                        'elapsed_seconds': round(time.time() - workflow_started, 6),
+                        'error': str(exc),
+                    },
+                )
+                raise
+            print(f'[FAIL] {stage}: {exc}')
+            status['current_stage'] = None
+            _save_status(status_path, status)
+            update_settings_snapshot(
+                workflow_dir,
+                outputs=_workflow_snapshot_outputs(status_path, status),
+                status={
+                    'state': 'running',
+                    'current_stage': None,
+                    'completed': False,
+                    'error': None,
+                },
+            )
+            continue
+
+    status['completed'] = all(status['stages'][stage]['status'] == 'completed' for stage in stages)
+    status['current_stage'] = None
+    _save_status(status_path, status)
+    update_settings_snapshot(
+        workflow_dir,
+        outputs=_workflow_snapshot_outputs(status_path, status),
+        status={
+            'state': 'completed' if status['completed'] else 'failed',
+            'current_stage': None,
+            'completed': status['completed'],
+            'completed_at': _now_iso(),
+            'elapsed_seconds': round(time.time() - workflow_started, 6),
+            'error': None if status['completed'] else '存在失败阶段，请查看 workflow_status.json',
+        },
+    )
+
+    print('\n' + '=' * 60)
+    print('工作流完成' if status['completed'] else '工作流结束（存在失败阶段）')
+    print(f'状态文件：{status_path}')
+    print('=' * 60)
+    return status
+
+
+def main():
+    parser = argparse.ArgumentParser(description='统一工作流入口：minimize -> nve -> nvt -> [npt]')
+    parser.add_argument('--resume-dir', default=None, help='已有 workflow 根目录；提供后从其中的 workflow_status.json 续跑')
+    parser.add_argument('--no-resume', action='store_true', help='忽略 WORKFLOW_RESUME，强制从新工作流开始')
+    args = parser.parse_args()
+
+    try:
+        environment = setup_environment()
+        run_workflow(
+            resume_dir=args.resume_dir or config.WORKFLOW_RESUME_DIRECTORY,
+            resume=not args.no_resume,
+            environment=environment,
+        )
+    except Exception as exc:
+        print(f'工作流失败：{exc}')
+        if args.resume_dir or config.WORKFLOW_RESUME_DIRECTORY:
+            print(f'可检查状态文件：{_status_file(os.path.abspath(args.resume_dir or config.WORKFLOW_RESUME_DIRECTORY))}')
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

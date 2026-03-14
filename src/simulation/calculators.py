@@ -2,7 +2,9 @@
 # calculators.py —— 共享计算器工厂
 #
 # 提供以下公共函数：
-#   create_output_dir(task_name)      —— 创建带时间戳的输出目录
+#   create_output_dir(...)            —— 创建输出目录
+#   working_directory(path)           —— 临时切换工作目录
+#   resolve_path(path)                —— 解析相对/绝对路径
 #   setup_environment()               —— 检查路径、设置环境变量
 #   create_dftb_calculator(...)       —— 创建 DFTB+D3 计算器
 #   create_painn_calculator(...)      —— 创建 PaiNN 计算器
@@ -13,6 +15,7 @@
 
 import os
 import sys
+from contextlib import contextmanager
 
 # 将 src/ 目录加入 sys.path（simulation/ 的上级目录）
 _sim_dir = os.path.dirname(os.path.abspath(__file__))
@@ -21,13 +24,14 @@ if _src_dir not in sys.path:
     sys.path.insert(0, _src_dir)
 
 import config
+from simulation.settings import collect_environment_summary
 
 
 def _build_angular_momentum(symbols):
     """根据实际元素动态生成 MaxAngularMomentum 块（3ob-3-1 约定）。"""
     mapping = {'H': '"s"', 'C': '"p"', 'N': '"p"', 'O': '"p"', 'S': '"d"'}
     unique = sorted(set(symbols))
-    lines = '\n'.join(f'    {e} = {mapping[e]}' for e in unique if e in mapping)
+    lines = '\n'.join(f'    {element} = {mapping[element]}' for element in unique if element in mapping)
     return '{\n' + lines + '\n}'
 
 
@@ -41,33 +45,84 @@ def _build_hubbard_derivs(symbols):
         'S': config.DFTB_HUBBARD_S,
     }
     unique = sorted(set(symbols))
-    lines = '\n'.join(f'    {e} = {values[e]}' for e in unique if e in values)
+    lines = '\n'.join(f'    {element} = {values[element]}' for element in unique if element in values)
     return '{\n' + lines + '\n}'
 
 
-def create_output_dir(task_name):
+def create_output_dir(task_name, base_dir=None, dir_name=None, echo=True):
     """
-    在项目根目录下创建带时间戳的输出目录，并返回其绝对路径。
+    创建输出目录并返回其绝对路径。
 
-    目录结构：<project_root>/output/YYYYMMDD_HHMMSS_<task_name>/
-
-    参数：
-        task_name : 任务名称字符串，如 'minimize'、'nve'、'nvt'、'npt'、'analyze_nvt'
-
-    返回：
-        output_dir : 已创建目录的绝对路径字符串
+    默认目录结构：<project_root>/output/YYYYMMDD_HHMMSS_<task_name>/
+    当同时传入 base_dir 和 dir_name 时，直接创建 <base_dir>/<dir_name>/。
     """
     import datetime
-    timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-    dir_name = f"{timestamp}_{task_name}"
-    project_root = os.path.dirname(_src_dir)
-    output_dir = os.path.join(project_root, 'output', dir_name)
+
+    if base_dir is None:
+        project_root = os.path.dirname(_src_dir)
+        base_dir = os.path.join(project_root, 'output')
+
+    if dir_name is None:
+        timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+        dir_name = f"{timestamp}_{task_name}"
+
+    output_dir = os.path.abspath(os.path.join(base_dir, dir_name))
     os.makedirs(output_dir, exist_ok=True)
-    print(f"输出目录：{output_dir}")
+    if echo:
+        print(f"输出目录：{output_dir}")
     return output_dir
 
 
-def setup_environment():
+@contextmanager
+def working_directory(path):
+    """在 with 代码块中临时切换工作目录，退出时自动恢复。"""
+    previous_dir = os.getcwd()
+    os.makedirs(path, exist_ok=True)
+    os.chdir(path)
+    try:
+        yield path
+    finally:
+        os.chdir(previous_dir)
+
+
+def resolve_path(path, extra_bases=None):
+    """
+    解析相对/绝对路径。
+
+    搜索顺序：绝对路径 -> 当前工作目录 -> src/ -> extra_bases。
+    未找到时返回规范化后的原始路径，交由调用方报错。
+    """
+    if path is None:
+        return None
+
+    candidates = []
+    if os.path.isabs(path):
+        candidates.append(path)
+    else:
+        candidates.append(os.path.join(os.getcwd(), path))
+        candidates.append(os.path.join(_src_dir, path))
+        if extra_bases:
+            candidates.extend(os.path.join(base, path) for base in extra_bases)
+
+    for candidate in candidates:
+        normalized = os.path.abspath(candidate)
+        if os.path.exists(normalized):
+            return normalized
+
+    if os.path.isabs(path):
+        return os.path.abspath(path)
+    return os.path.abspath(os.path.join(os.getcwd(), path))
+
+
+def checkpoint_basename():
+    """返回 checkpoint 文件名，忽略历史配置里的旧绝对路径。"""
+    checkpoint_file = getattr(config, 'CHECKPOINT_FILE', None)
+    if not checkpoint_file:
+        return 'checkpoint.pkl'
+    return os.path.basename(checkpoint_file)
+
+
+def setup_environment(echo=True):
     """
     检查必要路径是否存在，配置 ASE/DFTB+/PyTorch 运行环境，并打印环境摘要。
 
@@ -75,43 +130,42 @@ def setup_environment():
     """
     import torch
 
-    # 1. 检查 DFTB+ 可执行文件
     if not os.path.isfile(config.DFTB_EXECUTABLE):
         raise FileNotFoundError(
             f"找不到 DFTB+ 可执行文件：{config.DFTB_EXECUTABLE}\n"
-            "请在 config.py 第1部分修改 DFTB_EXECUTABLE 路径。"
+            "请在 config/config.py 第2部分修改 DFTB_EXECUTABLE 路径。"
         )
 
-    # 2. 检查 DFTB+ 参数集目录
     if not os.path.isdir(config.DFTB_PARAMETER_SET_DIR):
         raise FileNotFoundError(
             f"找不到 DFTB+ 参数集目录：{config.DFTB_PARAMETER_SET_DIR}\n"
-            "请在 config.py 第1部分修改 DFTB_PARAMETER_SET_DIR 路径。"
+            "请在 config/config.py 第2部分修改 DFTB_PARAMETER_SET_DIR 路径。"
         )
 
-    # 3. 设置环境变量
     os.environ['OMP_NUM_THREADS'] = str(config.OMP_NUM_THREADS)
     os.environ['ASE_DFTB_COMMAND'] = f'{config.DFTB_EXECUTABLE} > PREFIX.out'
     os.environ['DFTB_PREFIX'] = config.DFTB_PARAMETER_SET_DIR + '/'
 
-    # 4. 设置 PyTorch 线程数
     torch.set_num_threads(config.TORCH_NUM_THREADS)
 
-    # 5. 打印环境摘要
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    print("=" * 60)
-    print("环境初始化完成")
-    print(f"  DFTB+:      {config.DFTB_EXECUTABLE}")
-    print(f"  参数集:     {config.DFTB_PARAMETER_SET_DIR}")
-    print(f"  PaiNN 模型: {config.PAINN_MODEL_FILE}")
-    print(f"  OMP 线程:   {config.OMP_NUM_THREADS}")
-    print(f"  Torch 线程: {config.TORCH_NUM_THREADS}  (设备: {device})")
-    print(f"  USE_PAINN:  {config.USE_PAINN}  |  SYSTEM_PERIODIC: {config.SYSTEM_PERIODIC}")
-    print("=" * 60)
+    environment = collect_environment_summary(torch_device=device)
+
+    if echo:
+        print("=" * 60)
+        print("环境初始化完成")
+        print(f"  DFTB+:      {config.DFTB_EXECUTABLE}")
+        print(f"  参数集:     {config.DFTB_PARAMETER_SET_DIR}")
+        print(f"  PaiNN 模型: {config.PAINN_MODEL_FILE}")
+        print(f"  OMP 线程:   {config.OMP_NUM_THREADS}")
+        print(f"  Torch 线程: {config.TORCH_NUM_THREADS}  (设备: {device})")
+        print(f"  USE_PAINN:  {config.USE_PAINN}  |  SYSTEM_PERIODIC: {config.SYSTEM_PERIODIC}")
+        print("=" * 60)
+
+    return environment
 
 
-def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
-                           symbols=None):
+def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False, symbols=None):
     """
     创建 DFTB+D3 计算器。
 
@@ -119,11 +173,7 @@ def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
         scc_tolerance  : SCC 收敛精度；默认使用 config.SCC_TOLERANCE_NORMAL。
         label          : DFTB+ 工作目录前缀。
         enable_stress  : True 时在 Analysis 块添加 CalculateStress = Yes（NPT 用）。
-        symbols        : 体系中的元素列表（用于动态生成 Angular/Hubbard 块）；
-                         默认 ['H', 'O']（水体系向后兼容）。
-
-    返回：
-        dftb_d3_calc   : DFTB3+D3(BJ) 的 DFTD3 计算器对象。
+        symbols        : 体系中的元素列表；默认 ['H', 'O']（水体系向后兼容）。
     """
     from ase.calculators.dftb import Dftb
     from ase.calculators.dftd3 import DFTD3
@@ -131,17 +181,14 @@ def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
     if scc_tolerance is None:
         scc_tolerance = config.SCC_TOLERANCE_NORMAL
 
-    # 默认 symbols：H + O（水体系向后兼容）
     if symbols is None:
         symbols = ['H', 'O']
 
-    # 构建 Analysis 块
     if enable_stress:
         analysis_block = '{\n    CalculateForces = Yes\n    CalculateStress = Yes\n}'
     else:
         analysis_block = '{\n    CalculateForces = Yes\n}'
 
-    # 仅周期性体系添加 Ewald 和 kpts
     periodic_kwargs = {}
     if config.SYSTEM_PERIODIC:
         periodic_kwargs['Hamiltonian_EwaldParameter'] = config.DFTB_EWALD_PARAMETER
@@ -153,7 +200,7 @@ def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
         Hamiltonian_SCC='Yes',
         Hamiltonian_SCCTolerance=scc_tolerance,
         Hamiltonian_MaxSCCIterations=config.DFTB_MAX_SCC_ITERATIONS,
-        Hamiltonian_ThirdOrder=config.DFTB_THIRD_ORDER,
+        Hamiltonian_ThirdOrderFull=config.DFTB_THIRD_ORDER_FULL,
         Hamiltonian_HCorrection=f'Damping {{ Exponent = {config.DFTB_H_CORRECTION_EXPONENT} }}',
         Hamiltonian_HubbardDerivs=_build_hubbard_derivs(symbols),
         Hamiltonian_MaxAngularMomentum=_build_angular_momentum(symbols),
@@ -182,9 +229,6 @@ def create_painn_calculator(enable_stress=False):
 
     参数：
         enable_stress : True 时添加 stress_key（注意：当前模型未训练应力，结果不可靠）。
-
-    返回：
-        painn_calc    : SpkCalculator 对象。
     """
     import torch
     from schnetpack.interfaces.ase_interface import SpkCalculator
@@ -193,42 +237,31 @@ def create_painn_calculator(enable_stress=False):
     if not os.path.exists(config.PAINN_MODEL_FILE):
         raise FileNotFoundError(
             f"找不到 PaiNN 模型文件：{config.PAINN_MODEL_FILE}\n"
-            "请在 config.py 第1部分修改 PAINN_MODEL_FILE 路径。"
+            "请在 config/config.py 第2部分修改 PAINN_MODEL_FILE 路径。"
         )
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
     kwargs = dict(
         model_file=config.PAINN_MODEL_FILE,
         neighbor_list=trn.ASENeighborList(cutoff=config.PAINN_CUTOFF_RADIUS),
         energy_key='energy',
         force_key='forces',
-        energy_unit="eV",
-        position_unit="Angstrom",
+        energy_unit='eV',
+        position_unit='Angstrom',
         device=device,
     )
 
     if enable_stress:
-        print("警告：enable_stress=True，当前 PaiNN 模型未训练应力数据，应力预测不可靠！")
+        print('警告：enable_stress=True，当前 PaiNN 模型未训练应力数据，应力预测不可靠！')
         kwargs['stress_key'] = 'stress'
 
-    painn_calc = SpkCalculator(**kwargs)
-    return painn_calc
+    return SpkCalculator(**kwargs)
 
 
-def create_hybrid_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
-                              symbols=None):
+def create_hybrid_calculator(scc_tolerance=None, label='h2o', enable_stress=False, symbols=None):
     """
     创建混合计算器：DFTB3+D3(BJ) + PaiNN Delta = SumCalculator（或纯 DFTB3+D3）。
-
-    参数：
-        scc_tolerance : SCC 收敛精度；默认 config.SCC_TOLERANCE_NORMAL。
-        label         : DFTB+ 标签。
-        enable_stress : 传递给 DFTB 和 PaiNN 计算器（NPT 用）。
-        symbols       : 体系中的元素列表；默认 ['H', 'O']（水体系向后兼容）。
-
-    返回：
-        calc          : USE_PAINN=True 时为 SumCalculator，False 时为纯 DFTB3+D3 计算器。
     """
     from ase.calculators.mixing import SumCalculator
 
@@ -245,50 +278,39 @@ def create_hybrid_calculator(scc_tolerance=None, label='h2o', enable_stress=Fals
     if config.USE_PAINN:
         painn = create_painn_calculator(enable_stress=enable_stress)
         calc = SumCalculator([dftb_d3, painn])
-        print(f"混合计算器：DFTB3+D3(BJ) + PaiNN Delta")
+        print('混合计算器：DFTB3+D3(BJ) + PaiNN Delta')
     else:
         calc = dftb_d3
-        print(f"纯 DFTB3+D3(BJ) 计算器（USE_PAINN=False）")
+        print('纯 DFTB3+D3(BJ) 计算器（USE_PAINN=False）')
 
-    print(f"  SCC 精度: {scc_tolerance:.0e}  |  应力: {'开' if enable_stress else '关'}  |  PBC: {'是' if config.SYSTEM_PERIODIC else '否'}")
-
+    print(
+        f"  SCC 精度: {scc_tolerance:.0e}  |  应力: {'开' if enable_stress else '关'}  |  "
+        f"PBC: {'是' if config.SYSTEM_PERIODIC else '否'}"
+    )
     return calc
 
 
 def save_checkpoint(atoms, step, checkpoint_file):
-    """
-    保存原子位置、速度、晶胞和步数到 pickle 文件。
-
-    参数：
-        atoms           : ASE Atoms 对象
-        step            : 当前步数（总步数，含 restart_step 偏移）
-        checkpoint_file : 保存路径
-    """
+    """保存原子位置、速度、晶胞和步数到 pickle 文件。"""
     import pickle
+
     state = {
         'positions': atoms.get_positions().copy(),
         'velocities': atoms.get_velocities().copy(),
         'cell': atoms.get_cell().array.copy(),
         'step': step,
     }
-    with open(checkpoint_file, 'wb') as f:
-        pickle.dump(state, f)
+    with open(checkpoint_file, 'wb') as handle:
+        pickle.dump(state, handle)
 
 
 def load_checkpoint(atoms, checkpoint_file):
-    """
-    从 checkpoint 恢复原子状态，返回已完成步数。
-
-    参数：
-        atoms           : ASE Atoms 对象（将被原地修改）
-        checkpoint_file : checkpoint 文件路径
-
-    返回：
-        step : 已完成的步数（整数）
-    """
+    """从 checkpoint 恢复原子状态，返回已完成步数。"""
     import pickle
-    with open(checkpoint_file, 'rb') as f:
-        state = pickle.load(f)
+
+    with open(checkpoint_file, 'rb') as handle:
+        state = pickle.load(handle)
+
     atoms.set_positions(state['positions'])
     atoms.set_velocities(state['velocities'])
     atoms.set_cell(state['cell'])
