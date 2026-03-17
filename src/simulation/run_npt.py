@@ -4,15 +4,16 @@ run_npt.py —— NPT 等温等压 MD 入口（实验性功能）
 用途：
     运行 NPT MD 模拟，允许体积随压强弛豫。
     【警告】当前 PaiNN Delta 模型未训练应力数据，结果在物理上不可靠。
-    支持断点续算：设置 RESTART_FROM 或复用工作流阶段 checkpoint。
+    支持同阶段断点续算（restart_from）与跨阶段接力（handoff_from）。
 
 运行方式：
     cd /home/caoxiangyu/delta_painn_lammps/ase_painn/src/
     python simulation/run_npt.py
 
->>> 用户参数请在 config/config.py 第9部分修改 <<<
+>>> 用户参数请在 config/config.py 的“NPT 参数”部分修改 <<<
 """
 
+import argparse
 import datetime
 import logging
 import os
@@ -28,7 +29,7 @@ from simulation.calculators import (
     checkpoint_basename,
     create_hybrid_calculator,
     create_output_dir,
-    load_checkpoint,
+    prepare_md_start,
     resolve_path,
     save_checkpoint,
     setup_environment,
@@ -36,13 +37,16 @@ from simulation.calculators import (
 )
 from simulation.settings import managed_settings_snapshot, settings_file_paths
 
+_USE_CONFIG_RESTART = object()
+_USE_CONFIG_HANDOFF = object()
+
 
 def _resolve_input_file(input_file):
     resolved = resolve_path(input_file)
     if not os.path.isfile(resolved):
         raise FileNotFoundError(
             f"找不到输入结构文件 '{resolved}'\n"
-            '请先运行 python simulation/run_minimize.py，或在 config/config.py 第9部分修改 NPT_INPUT_STRUCTURE。'
+            '请先运行 python simulation/run_minimize.py，或在 config/config.py 的“NPT 参数”部分修改 NPT_INPUT_STRUCTURE。'
         )
     return resolved
 
@@ -51,7 +55,18 @@ def _resolve_restart_file(restart_from):
     if not restart_from:
         return None
     resolved = resolve_path(restart_from)
-    return resolved if os.path.isfile(resolved) else None
+    if not os.path.isfile(resolved):
+        raise FileNotFoundError(f"找不到续算 checkpoint 文件 '{resolved}'")
+    return resolved
+
+
+def _resolve_handoff_file(handoff_from):
+    if not handoff_from:
+        return None
+    resolved = resolve_path(handoff_from)
+    if not os.path.isfile(resolved):
+        raise FileNotFoundError(f"找不到接力 checkpoint 文件 '{resolved}'")
+    return resolved
 
 
 def _default_checkpoint_path(output_dir, checkpoint_file=None):
@@ -59,7 +74,15 @@ def _default_checkpoint_path(output_dir, checkpoint_file=None):
     return os.path.join(output_dir, filename)
 
 
-def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoint_file=None, show_guidance=True, environment=None):
+def run_npt_stage(
+    input_file=None,
+    output_dir=None,
+    restart_from=_USE_CONFIG_RESTART,
+    handoff_from=_USE_CONFIG_HANDOFF,
+    checkpoint_file=None,
+    show_guidance=True,
+    environment=None,
+):
     from ase import units
     from ase.io import read, write
     from ase.md.npt import NPT
@@ -74,14 +97,24 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
     print()
 
     requested_input = input_file or config.NPT_INPUT_STRUCTURE
-    requested_restart = restart_from if restart_from is not None else config.RESTART_FROM
+    if handoff_from is _USE_CONFIG_HANDOFF:
+        requested_handoff = config.NPT_HANDOFF_FROM
+    else:
+        requested_handoff = handoff_from
+    if restart_from is _USE_CONFIG_RESTART:
+        requested_restart = None if requested_handoff else config.RESTART_FROM
+    else:
+        requested_restart = restart_from
     output_dir = os.path.abspath(output_dir) if output_dir else create_output_dir('npt')
     os.makedirs(output_dir, exist_ok=True)
     environment = environment or setup_environment(echo=False)
 
-    restart_from = None
     checkpoint_file = _default_checkpoint_path(output_dir, checkpoint_file)
+    restart_from = None
+    handoff_from = None
+    start_mode = 'fresh'
     restart_step = 0
+    handoff_source_step = None
 
     log_file = os.path.join(output_dir, config.NPT_LOG_FILE)
     trajectory_file = os.path.join(output_dir, config.NPT_TRAJECTORY_FILE)
@@ -110,6 +143,7 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
         inputs={
             'input_structure': requested_input,
             'restart_from': requested_restart,
+            'handoff_from': requested_handoff,
         },
         outputs={
             'log_file': log_file,
@@ -121,13 +155,19 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
     ) as snapshot:
         input_file = _resolve_input_file(requested_input)
         restart_from = _resolve_restart_file(requested_restart)
-        log_mode = 'a' if restart_from else 'w'
+        handoff_from = _resolve_handoff_file(requested_handoff)
+        if restart_from and handoff_from:
+            raise ValueError('restart_from 和 handoff_from 不能同时设置。')
+        start_mode = 'restart' if restart_from else ('handoff' if handoff_from else 'fresh')
+        log_mode = 'a' if start_mode == 'restart' else 'w'
         snapshot['inputs'].update(
             {
                 'resolved_input_structure': input_file,
                 'resolved_restart_from': restart_from,
+                'resolved_handoff_from': handoff_from,
             }
         )
+        snapshot['status'].update({'start_mode': start_mode})
 
         logging.basicConfig(
             filename=log_file,
@@ -151,6 +191,8 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
         print(f'  Checkpoint: 每 {config.CHECKPOINT_INTERVAL} 步 -> {checkpoint_file}')
         if restart_from:
             print(f'  续算模式:   从 {restart_from} 恢复')
+        elif handoff_from:
+            print(f'  接力模式:   从 {handoff_from} 接入（当前阶段从 0 步开始）')
         print('=' * 60)
 
         atoms = read(input_file)
@@ -165,9 +207,22 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
             )
             atoms.calc = calc
 
-            if restart_from:
-                restart_step = load_checkpoint(atoms, restart_from)
+            start_info = prepare_md_start(atoms, restart_from=restart_from, handoff_from=handoff_from)
+            start_mode = start_info['start_mode']
+            restart_step = start_info['restart_step']
+            handoff_source_step = start_info['handoff_source_step']
+            snapshot['status'].update(
+                {
+                    'start_mode': start_mode,
+                    'restart_step': restart_step,
+                    'handoff_source_step': handoff_source_step,
+                }
+            )
+
+            if start_mode == 'restart':
                 print(f'从 checkpoint 恢复，已完成 {restart_step} 步')
+            elif start_mode == 'handoff':
+                print(f'从上游 checkpoint 接力，继承速度/晶胞；上游已完成 {handoff_source_step} 步，当前阶段从 0 步开始')
             else:
                 MaxwellBoltzmannDistribution(atoms, temperature_K=config.NPT_TEMPERATURE_K)
                 Stationary(atoms)
@@ -214,6 +269,8 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
             start_time = time.time()
             dyn.run(remaining)
             elapsed = time.time() - start_time
+            final_step = dyn.get_number_of_steps() + restart_step
+            save_checkpoint(atoms, final_step, checkpoint_file)
             write(structure_file, atoms)
 
         result = {
@@ -226,12 +283,24 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
             'log_file': log_file,
             'checkpoint_file': checkpoint_file,
             'restart_from': restart_from,
+            'handoff_from': handoff_from,
+            'start_mode': start_mode,
             'restart_step': restart_step,
+            'handoff_source_step': handoff_source_step,
+            'final_step': final_step,
             'elapsed_seconds': elapsed,
             **settings_file_paths(output_dir),
         }
         snapshot['outputs'].update(result)
-        snapshot['status'].update({'elapsed_seconds': elapsed, 'restart_step': restart_step})
+        snapshot['status'].update(
+            {
+                'elapsed_seconds': elapsed,
+                'restart_step': restart_step,
+                'handoff_source_step': handoff_source_step,
+                'final_step': final_step,
+                'start_mode': start_mode,
+            }
+        )
 
     print('\n' + '=' * 60)
     print(f'NPT 模拟完成！耗时：{elapsed:.1f} 秒')
@@ -245,9 +314,29 @@ def run_npt_stage(input_file=None, output_dir=None, restart_from=None, checkpoin
     return result
 
 
+def _build_arg_parser():
+    parser = argparse.ArgumentParser(description='NPT 等温等压 MD 入口（实验性）')
+    parser.add_argument('--input-file', default=None, help='输入结构文件；默认读取 config.NPT_INPUT_STRUCTURE')
+    parser.add_argument('--output-dir', default=None, help='输出目录；默认自动创建时间戳目录')
+    parser.add_argument('--restart-from', default=None, help='同一 NPT 阶段的 checkpoint 续跑文件')
+    parser.add_argument('--handoff-from', default=None, help='上游阶段 checkpoint；恢复状态但当前 NPT 从 0 步开始')
+    parser.add_argument('--checkpoint-file', default=None, help='当前阶段 checkpoint 输出文件名或路径')
+    return parser
+
+
 def main():
+    args = _build_arg_parser().parse_args()
     environment = setup_environment()
-    run_npt_stage(environment=environment)
+    kwargs = {
+        'input_file': args.input_file,
+        'output_dir': args.output_dir,
+        'checkpoint_file': args.checkpoint_file,
+        'environment': environment,
+    }
+    if args.restart_from is not None or args.handoff_from is not None:
+        kwargs['restart_from'] = args.restart_from
+        kwargs['handoff_from'] = args.handoff_from
+    run_npt_stage(**kwargs)
 
 
 if __name__ == '__main__':

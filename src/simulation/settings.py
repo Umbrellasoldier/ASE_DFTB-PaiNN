@@ -32,6 +32,13 @@ def _detect_torch_device():
         return 'unavailable'
 
 
+def describe_exception(exc):
+    message = str(exc).strip()
+    if message:
+        return message
+    return exc.__class__.__name__
+
+
 def _sanitize(value):
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
@@ -294,7 +301,7 @@ def managed_settings_snapshot(
                 'state': 'failed',
                 'completed_at': _now_iso(),
                 'elapsed_seconds': round(time.time() - started_at, 6),
-                'error': str(exc),
+                'error': describe_exception(exc),
             },
         )
         update_settings_snapshot(

@@ -10,7 +10,9 @@
 #   create_painn_calculator(...)      —— 创建 PaiNN 计算器
 #   create_hybrid_calculator(...)     —— 创建混合计算器（DFTB+D3+PaiNN）
 #   save_checkpoint(atoms, step, ...) —— 保存断点
-#   load_checkpoint(atoms, ...)       —— 从断点恢复
+#   load_checkpoint(atoms, ...)       —— 从断点恢复（同阶段续跑）
+#   load_handoff_checkpoint(...)      —— 从断点接力（跨阶段接续）
+#   prepare_md_start(...)             —— 统一解析 fresh/restart/handoff 启动模式
 # ==============================================================================
 
 import os
@@ -133,13 +135,13 @@ def setup_environment(echo=True):
     if not os.path.isfile(config.DFTB_EXECUTABLE):
         raise FileNotFoundError(
             f"找不到 DFTB+ 可执行文件：{config.DFTB_EXECUTABLE}\n"
-            "请在 config/config.py 第2部分修改 DFTB_EXECUTABLE 路径。"
+            "请在 config/config.py 的“路径与模型”部分修改 DFTB_EXECUTABLE。"
         )
 
     if not os.path.isdir(config.DFTB_PARAMETER_SET_DIR):
         raise FileNotFoundError(
             f"找不到 DFTB+ 参数集目录：{config.DFTB_PARAMETER_SET_DIR}\n"
-            "请在 config/config.py 第2部分修改 DFTB_PARAMETER_SET_DIR 路径。"
+            "请在 config/config.py 的“路径与模型”部分修改 DFTB_PARAMETER_SET_DIR。"
         )
 
     os.environ['OMP_NUM_THREADS'] = str(config.OMP_NUM_THREADS)
@@ -237,7 +239,7 @@ def create_painn_calculator(enable_stress=False):
     if not os.path.exists(config.PAINN_MODEL_FILE):
         raise FileNotFoundError(
             f"找不到 PaiNN 模型文件：{config.PAINN_MODEL_FILE}\n"
-            "请在 config/config.py 第2部分修改 PAINN_MODEL_FILE 路径。"
+            "请在 config/config.py 的“路径与模型”部分修改 PAINN_MODEL_FILE。"
         )
 
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -304,14 +306,73 @@ def save_checkpoint(atoms, step, checkpoint_file):
         pickle.dump(state, handle)
 
 
-def load_checkpoint(atoms, checkpoint_file):
-    """从 checkpoint 恢复原子状态，返回已完成步数。"""
+def load_checkpoint_state(checkpoint_file):
+    """读取 checkpoint 状态字典并做最小字段校验。"""
     import pickle
 
     with open(checkpoint_file, 'rb') as handle:
         state = pickle.load(handle)
 
+    required = ('positions', 'velocities', 'cell', 'step')
+    missing = [key for key in required if key not in state]
+    if missing:
+        raise KeyError(f"checkpoint 文件缺少字段：{missing}")
+    return state
+
+
+def _apply_checkpoint_state(atoms, state):
     atoms.set_positions(state['positions'])
     atoms.set_velocities(state['velocities'])
     atoms.set_cell(state['cell'])
-    return state['step']
+
+
+def load_checkpoint(atoms, checkpoint_file):
+    """从 checkpoint 恢复原子状态，返回已完成步数。"""
+    state = load_checkpoint_state(checkpoint_file)
+    _apply_checkpoint_state(atoms, state)
+    return int(state['step'])
+
+
+def load_handoff_checkpoint(atoms, checkpoint_file):
+    """从上游 checkpoint 恢复原子状态，返回上游阶段已完成步数。"""
+    state = load_checkpoint_state(checkpoint_file)
+    _apply_checkpoint_state(atoms, state)
+    return int(state['step'])
+
+
+def prepare_md_start(atoms, restart_from=None, handoff_from=None):
+    """
+    统一处理 MD 阶段的 fresh/restart/handoff 启动模式。
+
+    restart_from:
+        同一阶段续跑，恢复状态并继承已完成步数。
+    handoff_from:
+        跨阶段接力，恢复状态但当前阶段从第 0 步开始计数。
+    """
+    if restart_from and handoff_from:
+        raise ValueError('restart_from 和 handoff_from 不能同时设置。')
+
+    if restart_from:
+        restart_step = load_checkpoint(atoms, restart_from)
+        return {
+            'start_mode': 'restart',
+            'restart_step': restart_step,
+            'handoff_source_step': None,
+            'source_checkpoint': restart_from,
+        }
+
+    if handoff_from:
+        handoff_source_step = load_handoff_checkpoint(atoms, handoff_from)
+        return {
+            'start_mode': 'handoff',
+            'restart_step': 0,
+            'handoff_source_step': handoff_source_step,
+            'source_checkpoint': handoff_from,
+        }
+
+    return {
+        'start_mode': 'fresh',
+        'restart_step': 0,
+        'handoff_source_step': None,
+        'source_checkpoint': None,
+    }

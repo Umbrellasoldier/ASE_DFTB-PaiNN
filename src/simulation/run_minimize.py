@@ -9,7 +9,7 @@ run_minimize.py —— 几何优化入口
     cd /home/caoxiangyu/delta_painn_lammps/ase_painn/src/
     python simulation/run_minimize.py
 
->>> 用户参数请在 config/config.py 第6部分修改 <<<
+>>> 用户参数请在 config/config.py 的“几何优化参数”部分修改 <<<
 """
 
 import datetime
@@ -32,7 +32,7 @@ def _resolve_input_file(input_file):
     if not os.path.isfile(resolved):
         raise FileNotFoundError(
             f"找不到输入结构文件 '{resolved}'\n"
-            '请将结构文件放置在 src/ 目录下，或在 config/config.py 第6部分修改路径。'
+            '请将结构文件放置在 src/ 目录下，或在 config/config.py 的“几何优化参数”部分修改 MINIMIZE_INPUT_STRUCTURE。'
         )
     return resolved
 

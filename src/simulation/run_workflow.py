@@ -24,7 +24,7 @@ sys.path.insert(0, _src_dir)
 import config
 from analysis.analyze import analyze_npt, analyze_nve, analyze_nvt
 from simulation.calculators import checkpoint_basename, create_output_dir, setup_environment
-from simulation.settings import initialize_settings_snapshot, load_settings_snapshot, update_settings_snapshot
+from simulation.settings import describe_exception, initialize_settings_snapshot, load_settings_snapshot, update_settings_snapshot
 from simulation.run_minimize import run_minimize_stage
 from simulation.run_npt import run_npt_stage
 from simulation.run_nve import run_nve_stage
@@ -90,6 +90,7 @@ def _initial_status(workflow_dir, stages):
             'index': index,
             'directory': os.path.join(workflow_dir, _stage_dir_name(index, stage)),
             'status': 'pending',
+            'start_mode': None,
             'result': None,
             'analysis': None,
             'gate': None,
@@ -155,6 +156,8 @@ def _workflow_snapshot_outputs(status_path, status):
         'workflow_status_file': status_path,
         'stage_directories': {stage: info['directory'] for stage, info in status['stages'].items()},
         'stage_statuses': {stage: info['status'] for stage, info in status['stages'].items()},
+        'stage_start_modes': {stage: info.get('start_mode') for stage, info in status['stages'].items()},
+        'stage_checkpoint_files': {stage: (info.get('result') or {}).get('checkpoint_file') for stage, info in status['stages'].items()},
         'completed_stages': [stage for stage, info in status['stages'].items() if info['status'] == 'completed'],
         'failed_stages': [stage for stage, info in status['stages'].items() if info['status'] == 'failed'],
     }
@@ -253,7 +256,33 @@ def _completed_structure(stage_info):
     return None
 
 
-def _run_stage(stage, input_file, stage_dir, checkpoint_file, resume_stage, environment):
+def _completed_checkpoint(stage_info):
+    result = stage_info.get('result') or {}
+    checkpoint_file = result.get('checkpoint_file')
+    if checkpoint_file and os.path.isfile(checkpoint_file):
+        return checkpoint_file
+    return None
+
+
+def _resolve_stage_start(stage, checkpoint_file, resume_enabled, previous_stage, previous_structure, previous_checkpoint):
+    if stage == 'minimize':
+        return {'restart_from': None, 'handoff_from': None, 'start_mode': 'fresh'}
+
+    restart_from = checkpoint_file if resume_enabled and os.path.isfile(checkpoint_file) else None
+    if restart_from:
+        return {'restart_from': restart_from, 'handoff_from': None, 'start_mode': 'restart'}
+
+    if previous_stage and previous_stage != 'minimize' and previous_structure:
+        if not previous_checkpoint or not os.path.isfile(previous_checkpoint):
+            raise FileNotFoundError(
+                f"阶段 {stage} 需要从上游阶段 {previous_stage} 的最终 checkpoint 接力，但未找到文件：{previous_checkpoint}"
+            )
+        return {'restart_from': None, 'handoff_from': previous_checkpoint, 'start_mode': 'handoff'}
+
+    return {'restart_from': None, 'handoff_from': None, 'start_mode': 'fresh'}
+
+
+def _run_stage(stage, input_file, stage_dir, checkpoint_file, restart_from, handoff_from, environment):
     if stage == 'minimize':
         return run_minimize_stage(
             input_file=input_file,
@@ -264,7 +293,8 @@ def _run_stage(stage, input_file, stage_dir, checkpoint_file, resume_stage, envi
     return _STAGE_RUNNERS[stage](
         input_file=input_file,
         output_dir=stage_dir,
-        restart_from=resume_stage,
+        restart_from=restart_from,
+        handoff_from=handoff_from,
         checkpoint_file=checkpoint_file,
         show_guidance=False,
         environment=environment,
@@ -335,13 +365,17 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
     print(f'  失败即停:   {config.WORKFLOW_STOP_ON_FAILURE}')
     print('=' * 60)
 
+    previous_stage = None
     previous_structure = None
+    previous_checkpoint = None
     for stage in stages:
         stage_info = status['stages'][stage]
         if stage_info['status'] == 'completed':
             structure_file = _completed_structure(stage_info)
             if structure_file:
                 previous_structure = structure_file
+                previous_checkpoint = _completed_checkpoint(stage_info)
+                previous_stage = stage
                 print(f'[SKIP] {stage} 已完成：{stage_info["directory"]}')
                 update_settings_snapshot(
                     workflow_dir,
@@ -362,15 +396,31 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
         stage_info = status['stages'][stage]
         if stage_info['status'] == 'completed':
             previous_structure = _completed_structure(stage_info) or previous_structure
+            previous_checkpoint = _completed_checkpoint(stage_info)
+            previous_stage = stage
             continue
 
         stage_dir = stage_info['directory']
         os.makedirs(stage_dir, exist_ok=True)
         checkpoint_file = _default_checkpoint_for(stage_dir)
         input_file = _stage_input(stage, previous_structure)
-        resume_stage = checkpoint_file if resume_enabled and stage != 'minimize' and os.path.isfile(checkpoint_file) else None
+        stage_start = _resolve_stage_start(
+            stage=stage,
+            checkpoint_file=checkpoint_file,
+            resume_enabled=resume_enabled,
+            previous_stage=previous_stage,
+            previous_structure=previous_structure,
+            previous_checkpoint=previous_checkpoint,
+        )
+        restart_from = stage_start['restart_from']
+        handoff_from = stage_start['handoff_from']
+        launch_mode = stage_start['start_mode']
 
         print(f'\n[RUN] {stage} -> {stage_dir}')
+        if restart_from:
+            print(f'  启动模式: restart <- {restart_from}')
+        elif handoff_from:
+            print(f'  启动模式: handoff <- {handoff_from}')
         stage_info['status'] = 'running'
         stage_info['started_at'] = _now_iso()
         stage_info['completed_at'] = None
@@ -378,6 +428,7 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
         stage_info['result'] = None
         stage_info['analysis'] = None
         stage_info['gate'] = None
+        stage_info['start_mode'] = launch_mode
         status['current_stage'] = stage
         _save_status(status_path, status)
         update_settings_snapshot(
@@ -391,7 +442,15 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
         )
 
         try:
-            stage_result = _run_stage(stage, input_file, stage_dir, checkpoint_file, resume_stage, environment)
+            stage_result = _run_stage(
+                stage,
+                input_file,
+                stage_dir,
+                checkpoint_file,
+                restart_from,
+                handoff_from,
+                environment,
+            )
             analysis_result = _run_stage_analysis(stage, stage_result)
             gate_result = _evaluate_gate(stage, stage_result, analysis_result)
 
@@ -448,12 +507,15 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
                 print(f'[FAIL] {message}')
                 continue
 
+            previous_stage = stage
             previous_structure = stage_result.get('structure_file') or previous_structure
+            previous_checkpoint = stage_result.get('checkpoint_file')
             print(f'[PASS] {stage}: {gate_result["reason"]}')
         except Exception as exc:
+            error_message = describe_exception(exc)
             stage_info['status'] = 'failed'
             stage_info['completed_at'] = _now_iso()
-            stage_info['error'] = str(exc)
+            stage_info['error'] = error_message
             _save_status(status_path, status)
             update_settings_snapshot(
                 stage_dir,
@@ -464,7 +526,7 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
                 status={
                     'state': 'failed',
                     'completed_at': stage_info['completed_at'],
-                    'workflow_error': str(exc),
+                    'workflow_error': error_message,
                 },
             )
             if config.WORKFLOW_STOP_ON_FAILURE:
@@ -478,11 +540,11 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
                         'current_stage': stage,
                         'completed': False,
                         'elapsed_seconds': round(time.time() - workflow_started, 6),
-                        'error': str(exc),
+                        'error': error_message,
                     },
                 )
                 raise
-            print(f'[FAIL] {stage}: {exc}')
+            print(f'[FAIL] {stage}: {error_message}')
             status['current_stage'] = None
             _save_status(status_path, status)
             update_settings_snapshot(

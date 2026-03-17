@@ -1,152 +1,571 @@
-# ASE_DFTB-PaiNN
+# 半经验 + Delta 机器学习势 MD 框架使用文档
 
-## 2026年2月1日：本周工作总结 (Weekly Report)
+## 1. 项目定位
 
-本周重点完成了 Delta-Learning 混合计算器 (DFTB+ & PaiNN) 的接口调试与动力学稳定性验证。经历了从 NPT 到 NVT 系综的策略调整，解决了模型加载接口不兼容、应力计算发散等核心技术难题，最终确立了稳定的生产模拟参数。
+本项目是一套**通用的半经验量子化学 + Delta 机器学习势分子动力学框架**，核心目标是：
 
-### 1. 核心技术攻关 (Key Technical Fixes)
-*   **模型加载兼容性 (Jan 27)**:
-    *   **问题**: `SpkCalculator` 无法直接解析 PyTorch Lightning 保存的 `.ckpt` 检查点文件。
-    *   **解决**: 实施“猴子补丁” (Monkey Patch)，重写加载逻辑，实现了模型权重与 Delta 接口的正确对接。
-*   **模拟稳定性修复 (Jan 27)**:
-    *   **几何优化**: 在动力学模拟前增加 `QuasiNewton` 结构优化步骤，消除初始高能态。
-    *   **参数修正**: 修正了 NPT 恒压器 `pfactor` 的量纲错误，防止了非物理的体积剧变。
+> 以半经验方法（DFTB3+D3）提供可扩展的量子力学基准，用机器学习势（PaiNN）学习其与高精度参考方法之间的能量/力残差，在接近第一性原理精度的同时，将计算代价控制在可用于纳秒尺度 MD 的水平。
 
-### 2. 模拟策略转型: 从 NPT 到 NVT (Strategy Transition)
-*   **NPT 方案否决 (Jan 28)**:
-    *   测试表明，由于 PaiNN Delta 模型**未包含应力 (Stress) 训练数据**，导致系统在 NPT 系综下压强剧烈震荡 (-716 bar ~ 19,144 bar)，无法维持物理稳定。
-*   **NVT 方案确立 (Jan 29)**:
-    *   转向 **Langevin 恒温器** (NVT)，通过控制体积规避了应力计算的不准确性。
-    *   开发了自动化分析工具 `analyze_nvt.py` 用于快速评估轨迹质量。
+框架本身对体系没有限制。当前已配置并验证的体系包括液态水和多肽；通过修改配置文件和替换 PaiNN 模型，可扩展至任意包含 H/C/N/O/S 元素的分子体系。
 
-### 3. 最终参数与结果可视化 (Final Results & Visualization)
-经过对摩擦系数 (`friction`) 和时间步长 (`dt`) 的微调 (Jan 30)，确定最佳生产参数为：
-*   **Time Step**: `0.1 fs`
-*   **Friction**: `0.05 atomic units`
-*   **Target T**: `300 K`
-
-#### A. 温度控制 (Temperature Stability)
-![Temperature Analysis](test_dynamic/NVT/NVT_T300_timestep0.1fs_20000_friction0.05/nvt_analysis_temperature.png)
-*   **指标**: 平均温度 **311.65 K** (标准差 ±14.47 K)。
-*   **评价**: 相比 `friction=0.1` 的过热现象，该参数组合在 20,000 步的长轨迹中展现了更优的热力学采样精度，温度涨落符合物理预期。
-
-#### B. 能量守恒 (Energy Conservation)
-![Energy Analysis](test_dynamic/NVT/NVT_T300_timestep0.1fs_20000_friction0.05/nvt_analysis_energy.png)
-*   **评价**: 混合计算器在长轨迹下保持了极佳的数值稳定性，无能量发散或非物理漂移。
-
-### 4. 产出物 (Deliverables)
-*   **代码**: 完整的 Delta-PaiNN 接口及 NVT 自动化测试脚本。
-*   **展示**: 完成了基于上述技术路线与结果的科研海报素材整理。
+**依赖环境**：ASE · DFTB+ · SchNetPack · PyTorch
 
 ---
 
-## 2026年1月30日：NVT 参数微调与海报制作
+## 2. 方法论
 
-### 1. Langevin 恒温器参数微调
-为了进一步优化 NVT 模拟的温度控制精度，我们在 20,000 步的长轨迹上对比了不同摩擦系数 (`friction`) 的表现。
-*   **测试 A**: `friction = 0.1` (atomic units)
-    *   **平均温度**: 313.06 K (±16.45 K)
-    *   **表现**: 稳定，但略微过热 (~13 K)。
-*   **测试 B**: `friction = 0.05` (atomic units)
-    *   **平均温度**: 311.65 K (±14.47 K)
-    *   **表现**: 温度控制更接近 300 K 目标，且温度涨落标准差减小，系统弛豫更加自然。
-*   **结论**: 确定 **`friction=0.05`** 配合 **`dt=0.1 fs`** 为当前体系的最佳生产参数。该组合在保证数值稳定性的同时，提供了更精确的热力学系综采样。
+### 2.1 Delta Learning 策略
 
-### 2. 科研海报素材整理
-基于项目进展，完成了 Delta-PaiNN 接口开发工作的阶段性总结，并整理了海报制作所需的文字素材，涵盖：
-*   **Introduction**: 阐述 Delta-Learning 结合 DFTB 高效与 MLP 精度的背景。
-*   **Roadmap**: 总结了从 LAMMPS Python 接口 -> MLIAP 插件 -> ASE 混合计算器的技术演进路线。
-*   **Results**: 展示了最终基于 ASE 方案实现的 Minimize、NVE 及 NVT 模拟的稳定性结果。
-*   **Future Work**: 提出了分块机器学习势 (Fragment-based MLP) 与长程静电 (Electrostatics) 的改进方向。
+Delta learning 的核心思想是将势能面分解为**半经验基准**与**神经网络残差修正**两部分：
+
+```
+E_total = E_base  +  ΔE_ML
+F_total = F_base  +  ΔF_ML
+```
+
+ML 模型的训练目标仅为两种方法之间的残差：
+
+```
+ΔE = E_参考（高精度）  -  E_base（DFTB3+D3）
+ΔF = F_参考（高精度）  -  F_base（DFTB3+D3）
+```
+
+相比直接拟合势能面，这一策略有以下优势：
+
+| 优势 | 机制 |
+|------|------|
+| 训练数据需求量少 | 残差曲面比绝对势能面更平滑，方差更小 |
+| 外推稳健性强 | 半经验基准覆盖了主要物理先验（键合、电荷分布、色散） |
+| 精度上限高 | 残差可逼近任意高精度参考方法（CCSD(T)、杂化 DFT 等） |
+| 计算代价可控 | DFTB3 线性标度，ML 推理开销远低于 DFT |
+
+### 2.2 计算器架构
+
+混合计算器由三层叠加，通过 ASE `SumCalculator` 组合，由 `src/simulation/calculators.py` 的 `create_hybrid_calculator()` 统一封装：
+
+| 层 | 工具 | 职责 |
+|----|------|------|
+| L1：DFTB3 基准 | DFTB+ + `3ob-3-1` 参数集 | 半经验量化基准，提供电子结构、键合与电荷描述 |
+| L2：色散修正 | ASE DFTD3（BJ 阻尼） | 补偿 DFTB3 缺失的长程 vdW/氢键色散 |
+| L3：Delta ML | SchNetPack `SpkCalculator`（PaiNN） | 神经网络修正 L1+L2 与高精度参考之间的残差 |
+
+当 `USE_PAINN=False` 时，L3 被跳过，退化为纯 DFTB3+D3 模式，用于基准测试或无 ML 模型的新体系探索。
+
+### 2.3 参数选择依据
+
+#### DFTB3 核心参数（`config.py` 的“DFTB3 / 3OB / D3 方法参数”部分）
+
+| 参数 | 取值 | 选择依据 |
+|------|------|---------|
+| 参数集 | `3ob-3-1` | 专为有机/生物体系（H/C/N/O/S）设计的第三阶参数集 |
+| `ThirdOrderFull` | `Yes` | 启用完整三阶 SCC 修正；这是 DFTB+ 手册所对应的标准 DFTB3 路线 |
+| `HCorrection Exponent` | `4.0` | 3OB 参数集 README 推荐的 H-X 短程阻尼指数（zeta），用于稳定 O-H/N-H 短程相互作用 |
+| `EwaldParameter` | `0.35` | 周期体系 Ewald 实/倒空间分配系数（`SYSTEM_PERIODIC=True` 时生效） |
+| `SCCTolerance` | `1e-6`（MD）/ `1e-8`（优化） | 精度与速度的三档选择 |
+
+#### Hubbard 导数（来源：3ob-3-1 参数集 skf 文件，Gaus et al. JCTC 2011–2014）
+
+这些值是 DFTB3 第三阶修正的必要参数，描述 Hubbard U 对局域电荷的响应速率，**必须与 3ob-3-1 的 skf 文件配套使用**（DFTB+ 手册第49页说明了该关键字用途，具体数值由参数集文档提供）：
+
+| 元素 | 值（a.u.） |
+|------|-----------|
+| H    | −0.1857   |
+| C    | −0.1492   |
+| N    | −0.1535   |
+| O    | −0.1575   |
+| S    | −0.1100   |
+
+#### D3 色散修正参数（`config.py` 的“DFTB3 / 3OB / D3 方法参数”部分）
+
+BJ 阻尼方案，参数值来自 DFTB+ 手册附录 F 中针对 3ob-3-1 的专用拟合：
+
+| 参数 | 取值 | 含义 |
+|------|------|------|
+| `s6` | 1.0 | C₆ 项缩放（半经验方法固定为 1.0） |
+| `s8` | 3.209 | C₈ 项缩放，控制中程色散强度 |
+| `a1` | 0.746 | BJ 阻尼中 R₀ 的缩放系数 |
+| `a2` | 4.191 | BJ 阻尼偏移量（Bohr） |
+
+#### PaiNN 模型
+
+- 截断半径：5.0 Å（需与训练时保持一致）
+- 输出：能量（eV）与力（eV/Å）
+- 当前模型未包含应力（stress）训练，NPT 系综下压强预测不可靠
+
+### 2.4 代码架构
+
+`src/` 目录按职责分为三个子包：
+
+`src/` 根目录不再保留 Python 脚本；所有入口与工具均放在 `config/`、`simulation/`、`analysis/` 内。
+
+```
+src/
+├── config/
+│   ├── config.py            ← 唯一配置入口，所有参数在此修改
+│   └── __init__.py
+├── simulation/
+│   ├── calculators.py       ← 计算器工厂（动态元素支持、USE_PAINN 开关）
+│   ├── run_minimize.py      ← 几何优化
+│   ├── run_nve.py           ← NVE 能量守恒验证
+│   ├── run_nvt.py           ← NVT 生产模拟（推荐）
+│   ├── run_npt.py           ← NPT 等温等压模拟（实验性）
+│   ├── run_anneal.py        ← 退火/淬火模拟
+│   └── run_workflow.py      ← 统一工作流入口
+└── analysis/
+    ├── analyze.py           ← 能量/温度/压强统计
+    ├── rdf.py               ← 径向分布函数
+    ├── msd.py               ← 均方位移与扩散系数
+    ├── vdos.py              ← 振动态密度（VACF-FFT）
+    ├── hbond.py             ← 氢键分析（通用，支持 O/N 供受体）
+    ├── convert.py           ← 轨迹格式转换
+    ├── rmsd.py              ← 骨架 RMSD/RMSF（Kabsch 对齐）
+    ├── dihedrals.py         ← φ/ψ 二面角与 Ramachandran 图
+    ├── rg.py                ← 回旋半径与末端距离
+    └── secondary_structure.py  ← 二级结构时序分析
+```
+
+每次运行自动输出到带时间戳的独立目录，历史结果不被覆盖：
+
+```
+output/YYYYMMDD_HHMMSS_<task>/
+```
+
+### 2.5 标准工作流程
+
+```
+1. 修改 config/config.py
+   - 全局参数：`USE_PAINN`、`SYSTEM_PERIODIC`、`DFTB_LABEL`
+   - 路径与模型：DFTB 可执行、参数集、PaiNN 模型
+        ↓
+2. python simulation/run_workflow.py
+   → 自动执行 minimize -> nve -> nvt
+   → 每个阶段自动写入独立子目录和 workflow_status.json
+   → NVE/NVT 自动分析并执行门控
+        ↓
+3. 若需中断后继续：
+   python simulation/run_workflow.py --resume-dir output/..._workflow
+        ↓
+4. 如需手动逐阶段控制，仍可分别运行：
+   python simulation/run_minimize.py
+   python simulation/run_nve.py
+   python simulation/run_nvt.py
+
+可选：
+   python simulation/run_anneal.py    退火/构象搜索
+   python simulation/run_npt.py       体积弛豫（需应力训练模型）
+   或将 'npt' 加入 WORKFLOW_STAGES 交给统一工作流执行
+```
 
 ---
 
-## 2026年1月29日：NVT 模拟实现与结果评估
+## 3. 配置文件详解（`src/config/config.py`）
 
-### 1. NVT 动力学模拟实现 (Langevin 系综)
-鉴于 Delta 模型在 NPT 系综下表现出的应力张量不稳定性，我们将模拟策略调整为 **NVT 系综** (恒温恒容)。
-*   **脚本路径**: `test_dynamic/NVT/test_dynamic_NVT.py`
-*   **混合计算器 (Hybrid Calculator)**:
-    *   **基线 (Baseline)**: DFTB+ (开启 SCC, 三阶修正, D3 色散校正)。
-    *   **修正项 (Correction)**: PaiNN Delta Model (`dset_2000_delta`，仅训练了能量和力)。
-*   **热浴设置 (Thermostat)**: 使用 `Langevin` 动力学。
-    *   **目标温度**: 300 K。
-    *   **时间步长**: `0.1 fs` (保守设置以确保数值稳定性)。
-    *   **摩擦系数**: `0.1` atomic units (从最初的 0.02 增加以增强热耦合效率)。
-*   **日志增强**: 修改了 `print_status` 函数，实时追踪 **原子数 (Natoms)** 和 **系统体积 (Vol)**，确保模拟一致性。
+所有参数按 13 个命名部分组织，用户只需编辑此文件：
 
-### 2. 结果评估与可视化
-开发了一套自动化分析流程来验证物理稳定性。
-*   **工具开发**: 编写了 `analyze_nvt.py` 脚本，能够自动解析日志文件并生成可视化图表。
-*   **环境配置**: 创建了 `.geminiignore` 文件，解决了 AI 无法读取被 git 忽略的日志文件的问题，实现了对 `info.log` 和结果图片的高效访问。
-*   **物理表现**:
-    *   **稳定性**: 在 `0.1 fs` 步长下，系统运行非常稳定，无能量发散。
-    *   **热化过程**: 观察到了明显的升温趋势（温度从 ~160 K 爬升至 ~288 K）。
-    *   **能量漂移**: 势能随系统脱离初始极小点而上升，总能量随热浴注入而增加，符合 Langevin 动力学的物理预期。
-*   **结论**: 当前的 2000 步 (0.2 ps) 模拟仅处于热豫弛豫的初期，尚未达到 300 K 的热平衡平台。
+| 部分 | 内容 |
+|------|------|
+| 全局参数 | `USE_PAINN`、`SYSTEM_PERIODIC`、`DFTB_LABEL` |
+| 路径与模型 | DFTB 可执行、参数集目录、PaiNN 模型、截断半径 |
+| 并行与运行环境 | OMP 控制 DFTB+，Torch 控制 PaiNN |
+| DFTB3 / 3OB / D3 方法参数 | SCC、Hubbard、Ewald、色散 |
+| 共享运行参数（Checkpoint / Restart） | checkpoint 频率、文件名、同阶段续跑 |
+| 工作流参数 | 阶段顺序、自动分析、门控阈值、恢复目录 |
+| 几何优化参数 | 几何优化输入、优化器、输出与 SCC |
+| NVE 参数 | NVE 输入、积分步长、温度初始化、输出与 SCC |
+| NVT 参数 | NVT 输入、目标温度、Langevin 参数、输出与 SCC |
+| NPT 参数 | NPT 输入、目标温压、弛豫参数、输出与 SCC |
+| 退火模拟参数 | 退火输入、温度程序、Langevin 参数、输出与 SCC |
+| 通用分析参数 | 跳帧数、移动平均窗口、输出 DPI |
+| 专项分析参数 | RDF/MSD/VDOS/氢键/多肽专项分析 |
 
-### 3. 下一步计划
-*   **生产运行**: 将模拟时长大幅延长至 **20,000 步 (2.0 ps)** 或更长，给系统足够的时间达到并稳定在 300 K。
-*   **深入分析**: 在长轨迹上重新评估温度分布和势能涨落，确认平衡态性质。
+### 关键开关
 
----
+```python
+# 全局参数
+USE_PAINN       = True   # False → 退化为纯 DFTB3+D3，用于基准测试或无模型探索
+SYSTEM_PERIODIC = True   # False → 真空边界，关闭 Ewald 和 kpts，适用于孤立分子
 
-## 2026年1月28日：Delta-Learning NPT 模拟设置与分析
+# 全局参数
+DFTB_LABEL = 'h2o'       # DFTB+ 临时文件前缀，建议与体系名一致
+```
 
-### 1. 模拟设置 (Simulation Settings)
-针对 Delta-Learning 策略配置了混合计算器并运行了 NPT 模拟，详细设置如下：
-
-*   **混合计算器 (SumCalculator)**:
-    *   **基线部分 (Baseline)**: 使用 `DFTB+` 结合 `DFTD3` 修正。
-        *   **Hamiltonian 设置**: 开启 SCC (`SCCTolerance=1e-6`)、三阶修正 (`ThirdOrder='Yes'`)、Hubbard 导数修正、Ewald 参数 (`0.35`) 以及特定的最大角动量设置 (H:s, O:p)。
-        *   **K点设置**: 明确指定 `kpts=(1, 1, 1)` (Gamma点)，确保周期性体系计算的稳定性。
-        *   **输出控制**: 激活了 `Options_WriteDetailedOut` 和 `Options_WriteResultsTag`。
-    *   **修正部分 (Delta Model)**: 加载了 `dset_2000_delta` 版 PaiNN 模型。
-        *   **键名映射**: 设置 `energy_key='energy'` 和 `force_key='forces'`，对接该模型的 Delta 修正项。
-        *   **应力计算**: 在 `SpkCalculator` 中激活了 `stress_key='stress'`。
-*   **MD 系综设置**:
-    *   使用 `ase.md.npt.NPT` 恒温恒压器。
-    *   **环境参数**: 目标温度 `300.0 K`，目标压力 `1.01325 bar`。
-    *   **动力学控制**: 
-        *   时间步长 **`0.1 fs`**。
-        *   恒温器耦合常数 `ttime=200 fs`。
-        *   恒压器耦合常数 `pfactor=50000 fs^2` (采用温和参数以防止数值崩溃)。
-    *   **初始状态**: 读取之前优化的 `optimized_structure.xyz`。
-
-### 2. 模拟结果分析
-*   **执行情况**: 模拟顺利运行并完成了预设的 2000 步演化。
-*   **热力学表现**: 
-    *   **压力振荡**: 系统压力在 **-716.2 bar** 至 **19,144.8 bar** 之间发生剧烈非物理震荡，完全无法稳定在目标大气压附近。
-    *   **温度失控**: 初始温度由 313.2 K 迅速跌落，最终维持在 **191.4 K** 左右，未能达到 300 K 的目标平衡态。
-*   **核心结论**: 结果再次定量验证了：由于 PaiNN 模型（含 Delta 模型）**未经过应力 (stress) 数据训练**，其输出的应力张量不具备物理意义，导致基于该信号的 NPT 系综调节失效。
+| 场景 | `USE_PAINN` | `SYSTEM_PERIODIC` |
+|------|-------------|-------------------|
+| 周期性液体（水、离子液体等） | True | True |
+| 孤立分子（多肽、团簇等） | True | False |
+| 纯半经验基准测试 | False | 按需 |
+| 新体系无 ML 模型时的初步模拟 | False | 按需 |
 
 ---
 
-## 2026年1月27日：NPT模拟调试与修复纪要
+## 4. 模拟功能
 
-今日围绕 `ase_painn/test_dynamic/NPT/test_dynamic_NPT.py` 脚本的 NPT 动力学模拟进行了深入的调试，解决了一系列从软件配置到物理模拟稳定性的问题。
+> 所有脚本位于 `src/` 下的 `config/`、`simulation/`、`analysis/` 子目录中。
 
-### 1. 模型加载与版本不兼容问题
+### 4.1 首次配置
 
-*   **问题现象**: 模拟在启动时因 `AttributeError: 'dict' object has no attribute 'spk_version'` 错误而崩溃。
-*   **问题诊断**: 经查明，`SpkCalculator` 的 `model_file` 参数被直接指向了 PyTorch Lightning 保存的检查点文件 (`.ckpt`)。`SpkCalculator` 内部的模型加载器无法直接解析这种包含权重、优化器状态等多种信息的字典格式文件，期望的是一个纯粹的模型对象，因此在尝试获取版本信息时出错。
-*   **解决方案 (核心步骤：“猴子补丁”)**:
-    1.  **占位加载**: 首先，让 `SpkCalculator` 在初始化时加载一个它可以识别但功能不正确的旧模型文件 (`best_inference_model`) 作为“占位符”。此举的唯一目的是为了让 `painn_calc` 这个计算器对象能够被成功创建，避免在构造函数中直接崩溃。
-    2.  **正确加载**: 从 `infer_direct.ipynb` 笔记本中，提取并整合了能够正确处理 `.ckpt` 文件的 `load_direct_from_ckpt` 系列函数到当前脚本中。
-    3.  **动态替换**: 在 `painn_calc` 对象成功创建后，立即调用 `load_direct_from_ckpt` 函数从 `.ckpt` 文件中手动构建出一个完全正确、且配置为可计算应力的模型实例。
-    4.  最后，用这个正确构建的模型实例，**替换** `painn_calc` 对象内部的 `.model` 属性。通过这一系列操作，我们成功绕开了 `SpkCalculator` 内部加载器的版本兼容性缺陷。
+```python
+# config/config.py 的“全局参数”部分
+USE_PAINN       = True
+SYSTEM_PERIODIC = True
+DFTB_LABEL      = 'sys'    # 替换为体系名称
 
-### 2. NPT 动力学模拟稳定性问题
+# config/config.py 的“路径与模型”部分
+DFTB_EXECUTABLE        = '/path/to/dftb+'
+DFTB_PARAMETER_SET_DIR = '/path/to/3ob-3-1'
+PAINN_MODEL_FILE       = '/path/to/best_inference_model'
+```
 
-*   **问题现象**: 在解决了模型加载问题后，模拟可以开始，但在几个或几百个步长后，因 `numpy.linalg.LinAlgError: SVD did not converge` 或 `ValueError` 而崩溃。日志显示，系统的压强和温度出现剧烈振荡，最终导致模拟盒子几何形状变为奇异（体积塌陷或过度形变），在计算邻居列表时数学计算失败。
-*   **解决方案**:
-    1.  **增加几何优化**: 在 NPT 模拟正式开始前，增加了一个结构优化步骤。利用 `ase.optimize.QuasiNewton` 优化器，将初始结构弛豫到一个力和应力都非常小的稳定状态，并保存为 `optimized_structure.xyz`。这为后续的动力学模拟提供了一个平缓、稳定的起点，避免了因初始应力过大导致的模拟爆炸。
-    2.  **修正恒压器参数 (`pfactor`)**: 诊断发现 `pfactor` 参数的计算公式存在量纲错误。ASE 的 `MelchionnaNPT` 恒压器期望 `pfactor` 的单位是**时间平方 (fs²)**，而脚本中误用了包含体积模量的公式。这导致 `pfactor` 的值过大，使恒压器对压强变化的响应过于剧烈。已将其修正为一个符合量纲的、更“温和”的固定值。
-    3.  **调整 NPT 耦合强度**: 为了进一步抑制振荡，对恒温器和恒压器的时间常数进行了调整，增大了 `ttime` 和 `pfactor` 的值，使得温度和压力的调节过程更加平缓。
+```bash
+cd src/
+python config/config.py    # 输出"配置加载正常"即可
+```
 
-### 3. 文件管理与工作流程优化
+推荐完整流程：
 
-*   **归档整理**: 为了便于管理，将此次 NPT 模拟的脚本 (`test_dynamic_NPT.py`) 及所有相关输出文件 (`info.log`, `md_npt.log`, `md_npt.traj` 等) 移动到了新建的 `ase_painn/test_dynamic/NPT/direct_NPT/` 子目录中。
-*   **清洁输出**: 修改了脚本，在每次运行前自动检测并删除旧的日志和轨迹文件，确保每次模拟的输出都是全新的，避免了数据追加导致的混淆。
+```bash
+python simulation/run_workflow.py
+```
 
-通过以上一系列的调试与修复，成功解决了程序层面的所有崩溃问题，并基本定位了物理层面不稳定的原因。
+如需从已有工作流目录继续：
+
+```bash
+python simulation/run_workflow.py --resume-dir /path/to/output/YYYYMMDD_HHMMSS_workflow
+```
+
+工作流会在根目录下生成 `01_minimize/`、`02_nve/`、`03_nvt/` 等阶段子目录，并写入 `workflow_status.json` 用于续跑。
+
+---
+
+### 4.2 几何优化（`simulation/run_minimize.py`）
+
+使用混合计算器作为能量函数，LBFGS/BFGS 优化至力收敛。用于生成 MD 初始构型。
+
+| 参数（几何优化参数） | 默认值 | 说明 |
+|--------------|--------|------|
+| `MINIMIZE_INPUT_STRUCTURE` | `structure.xyz` | 输入结构路径 |
+| `MINIMIZE_FORCE_CONVERGENCE` | `0.05` eV/Å | 力收敛阈值 |
+| `MINIMIZE_OPTIMIZER` | `'LBFGS'` | 可选 `'BFGS'` |
+| `MINIMIZE_SCC_TOLERANCE` | `1e-8` | 优化阶段高精度 |
+
+```bash
+python simulation/run_minimize.py
+```
+
+输出：`optimized_structure.xyz`、`minimize.traj`
+
+---
+
+### 4.3 NVE 微正则系综（`simulation/run_nve.py`）
+
+能量守恒 MD，用于**验证计算器配置的数值稳定性**。核心指标：
+
+```
+R = std(E_tot) / std(E_kin)    目标：R < 1e-3
+```
+
+| 参数（NVE 参数） | 默认值 | 说明 |
+|--------------|--------|------|
+| `NVE_TIMESTEP_FS` | `0.1` fs | 时间步长 |
+| `NVE_TOTAL_STEPS` | `20000` | 总步数（2.0 ps） |
+| `NVE_INITIAL_TEMPERATURE_K` | `300.0` K | Maxwell-Boltzmann 初始化温度 |
+| `NVE_SCC_TOLERANCE` | `1e-6` | 标准精度 |
+
+```bash
+python simulation/run_nve.py
+python analysis/analyze.py nve output/.../nve_info.log
+```
+
+---
+
+### 4.4 NVT 正则系综（`simulation/run_nvt.py`，推荐）
+
+Langevin 恒温器，生产模拟的标准入口。
+
+| 参数（NVT 参数） | 默认值 | 说明 |
+|--------------|--------|------|
+| `NVT_TEMPERATURE_K` | `300.0` K | 目标温度 |
+| `NVT_TIMESTEP_FS` | `0.05` fs | 时间步长 |
+| `NVT_TOTAL_STEPS` | `20000` | 总步数（1.0 ps） |
+| `NVT_FRICTION` | `0.05` /fs | Langevin 摩擦系数（见 §5.2） |
+| `NVT_SCC_TOLERANCE` | `1e-6` | 标准精度 |
+
+```bash
+python simulation/run_nvt.py
+python analysis/analyze.py nvt output/.../nvt_info.log [--skip N]
+```
+
+---
+
+### 4.5 NPT 等温等压系综（`simulation/run_npt.py`，实验性）
+
+允许晶胞体积弛豫。
+
+> **警告**：NPT 要求计算器能提供准确的应力张量。若当前 PaiNN 模型未经应力数据训练，压强预测将不可靠，不应用于生产模拟。
+
+| 参数（NPT 参数） | 默认值 | 说明 |
+|--------------|--------|------|
+| `NPT_PRESSURE_BAR` | `1.01325` bar | 目标压强 |
+| `NPT_TTIME_FS` | `200.0` fs | 恒温器时间常数 |
+| `NPT_PFACTOR_FS2` | `50000.0` fs² | 压强弛豫时间常数平方 |
+
+```bash
+python simulation/run_npt.py
+python analysis/analyze.py npt output/.../npt_info.log
+```
+
+---
+
+### 4.6 退火模拟（`simulation/run_anneal.py`）
+
+温度线性变化的 Langevin MD，用于构象搜索、升温退火或淬火：
+
+```
+T(step) = T_start + (T_end − T_start) × step / total_steps
+```
+
+| 参数（退火模拟参数） | 默认值 | 说明 |
+|---------------|--------|------|
+| `ANNEAL_T_START_K` | `300.0` K | 起始温度 |
+| `ANNEAL_T_END_K` | `600.0` K | 终止温度（< start 为淬火） |
+| `ANNEAL_TOTAL_STEPS` | `20000` | 总步数 |
+
+```bash
+python simulation/run_anneal.py
+```
+
+---
+
+### 4.7 断点续算（Checkpoint / Restart）
+
+所有 MD 脚本均支持自动保存和恢复：
+
+```python
+# config/config.py 的“共享运行参数（Checkpoint / Restart）”部分
+CHECKPOINT_INTERVAL = 500   # 每 N 步保存一次位置/速度/晶胞
+RESTART_FROM = None         # 填写 checkpoint.pkl 路径即从同一阶段续跑
+```
+
+跨阶段接力有两种等价入口：
+
+```python
+# 各阶段参数部分
+NVE_HANDOFF_FROM = None
+NVT_HANDOFF_FROM = None
+NPT_HANDOFF_FROM = None
+ANNEAL_HANDOFF_FROM = None
+```
+
+- 填写某个 `*_HANDOFF_FROM`：该阶段默认从上游 checkpoint 接力
+- 传 `--handoff-from <checkpoint.pkl>`：命令行覆盖 config 默认值
+- 不要把上游阶段 checkpoint 填到 `RESTART_FROM`；`RESTART_FROM` 只用于同一阶段续跑
+
+示例：将 NPT 直接接到已完成的 NVT 之后
+
+```python
+NPT_INPUT_STRUCTURE = '/path/to/last_nvt/final_nvt.xyz'
+NPT_HANDOFF_FROM = '/path/to/last_nvt/checkpoint.pkl'
+RESTART_FROM = None
+```
+
+---
+
+## 5. 后处理分析
+
+所有工具在 `src/` 目录下运行，输出到独立带时间戳目录。
+
+### 5.1 能量 / 温度 / 压强统计（`analysis/analyze.py`）
+
+```bash
+python analysis/analyze.py nve <log>               # 能量守恒质量
+python analysis/analyze.py nvt <log> [--skip N]    # 温度稳定性
+python analysis/analyze.py npt <log> [<log2>]      # 压强/体积，支持双轨迹对比
+```
+
+NVE 关键指标：R 值 = `std(E_tot)/std(E_kin)`，< 1e-3 为合格。
+
+---
+
+### 5.2 径向分布函数（`analysis/rdf.py`）
+
+```bash
+python analysis/rdf.py <traj> [--skip 100]
+```
+
+原子对由 `config.py` 的“专项分析参数”部分中的 `RDF_PAIRS` 指定（默认 O-O/O-H/H-H，可自定义为任意元素对）。输出 `rdf.png`、`rdf.csv`。
+
+---
+
+### 5.3 均方位移（`analysis/msd.py`）
+
+```bash
+python analysis/msd.py <traj> [--skip 100]
+```
+
+计算 MSD(t) 并线性拟合扩散系数 D（适用于液相体系）。输出 `msd.png`、`msd.csv`。
+
+---
+
+### 5.4 振动态密度（`analysis/vdos.py`）
+
+```bash
+python analysis/vdos.py <traj> [--skip 100]
+```
+
+通过速度自相关函数（VACF）的傅里叶变换计算振动谱密度，可与实验 IR/Raman 谱对比。输出 `vdos.png`。
+
+---
+
+### 5.5 氢键分析（`analysis/hbond.py`）
+
+```bash
+python analysis/hbond.py <traj> [--skip 100] [--mode water|peptide]
+```
+
+| 模式 | 供体/受体元素 | 适用场景 |
+|------|------------|---------|
+| `water`（默认） | O | 液态水、醇类等 |
+| `peptide` | O 和 N | 蛋白质骨架及侧链氢键 |
+
+判据：D···A 距离 < `HBOND_OO_CUTOFF`（3.5 Å），D-H···A 角度 < `HBOND_ANGLE_CUTOFF`（30°）。输出 `hbond.png`、`hbond.csv`。
+
+---
+
+### 5.6 骨架 RMSD / RMSF（`analysis/rmsd.py`）
+
+```bash
+python analysis/rmsd.py <traj> [--ref ref.xyz] [--topology ref.pdb] [--skip 100]
+```
+
+- 提供 `--topology` PDB：按 `RMSD_BACKBONE_ONLY` 选取 Cα（True）或 N+CA+C+O（False）
+- 不提供拓扑：使用全部重原子（非 H）
+- 使用 Kabsch 算法对齐参考结构
+
+输出：`rmsd.csv`、`rmsf.csv`、`rmsd.png`（RMSD 时序 + RMSF 柱状图）
+
+---
+
+### 5.7 Ramachandran 图（`analysis/dihedrals.py`）
+
+```bash
+python analysis/dihedrals.py <traj> --topology ref.pdb [--skip 100]
+```
+
+从 PDB 拓扑解析残基骨架原子，计算每帧每残基的 φ/ψ 二面角：
+
+```
+φ(i) = dihedral( C(i−1), N(i),  CA(i), C(i)  )
+ψ(i) = dihedral( N(i),   CA(i), C(i),  N(i+1) )
+```
+
+输出：`ramachandran.png`（密度着色散点，标注 α/β 区域）、`dihedrals.csv`
+
+---
+
+### 5.8 回旋半径与末端距离（`analysis/rg.py`）
+
+```bash
+python analysis/rg.py <traj> [--topology ref.pdb] [--skip 100]
+```
+
+```
+Rg(t) = sqrt( Σ mᵢ|rᵢ − r_cm|² / Σ mᵢ )
+```
+
+提供 `--topology` 时末端距离 Ree 取首尾 Cα；否则取首尾碳原子。输出 `rg.csv`（time_ps, Rg_Å, Ree_Å）、`rg.png`。
+
+---
+
+### 5.9 二级结构时序（`analysis/secondary_structure.py`）
+
+```bash
+python analysis/secondary_structure.py <traj> --topology ref.pdb [--skip 100]
+```
+
+基于 φ/ψ 的简化 DSSP 判据：
+
+| 类型 | φ | ψ |
+|------|---|---|
+| α-螺旋 | −100° ~ −30° | −70° ~ −10° |
+| β-折叠 | < −100° 或 > 50° | > 100° 或 < −150° |
+| 无规卷曲 | 其余 | 其余 |
+
+输出：`ss_timeline.png`（蝴蝶图）、`ss_fraction.png`（比例折线图）、`ss.csv`
+
+---
+
+## 6. 已验证实验记录
+
+以下记录基于液态水体系（192 原子，64 个 H₂O，12.33 Å 周期性立方盒）的参数扫描结果，供调参参考。
+
+### 6.1 NVE 数值稳定性测试
+
+| SCCTolerance | 时间步长 | R 值 | 结论 |
+|-------------|---------|------|------|
+| 1e-5 | 0.5 fs | > 1e-2 | 能量守恒差 |
+| 1e-6 | 0.5 fs | ~1e-3 | 有改善 |
+| **1e-6** | **0.1 fs** | **< 1e-3** | **推荐配置** |
+
+时间步长是影响能量守恒的主要因素；在 0.1 fs 基础上进一步提升 SCC 精度收益有限。
+
+### 6.2 NVT Langevin 摩擦系数扫描
+
+| friction | 步数 | 平均温度（末段 20%） | 结论 |
+|----------|------|----------------|------|
+| 0.1 | 2000 | 313.06 ± 16.45 K | 系统偏高 |
+| **0.05** | **20000** | **311.65 ± 14.47 K** | **推荐** |
+| 0.1 | 20000 | ~313 K | 步数增加无改善 |
+
+`friction=0.1` 时有效温度系统偏高约 13 K。推荐 `friction=0.05`；若需进一步减小偏差可尝试 0.01~0.02（控温响应变慢，需更长平衡时间）。
+
+### 6.3 NPT 应力模型验证
+
+对 delta 模型和 direct 模型均测试了 NPT 系综：
+
+| | Delta 模型 | Direct 模型 |
+|--|-----------|------------|
+| 压强范围（bar） | −716 ~ +19,144 | 类似剧烈震荡 |
+| 温度稳定性 | ~300 K | ~300 K |
+
+两种模型因均未包含应力训练数据，压强振荡剧烈，NPT 暂不可用于生产模拟。
+
+---
+
+## 附录：完整目录结构
+
+```
+ase_painn/
+├── src/
+│   ├── config/
+│   │   ├── config.py                  # 唯一配置文件
+│   │   └── __init__.py
+│   ├── simulation/
+│   │   ├── calculators.py             # 计算器工厂
+│   │   ├── run_minimize.py
+│   │   ├── run_nve.py
+│   │   ├── run_nvt.py
+│   │   ├── run_npt.py
+│   │   ├── run_anneal.py
+│   │   └── run_workflow.py
+│   └── analysis/
+│       ├── analyze.py
+│       ├── rdf.py
+│       ├── msd.py
+│       ├── vdos.py
+│       ├── hbond.py
+│       ├── convert.py
+│       ├── rmsd.py
+│       ├── dihedrals.py
+│       ├── rg.py
+│       └── secondary_structure.py
+├── output/                            # 运行输出（自动创建，按时间戳隔离）
+├── structure/                         # 输入结构文件
+├── test_minimize/                     # 历史实验（参考）
+├── test_dynamic/
+│   ├── NVE/
+│   ├── NVT/
+│   └── NPT/
+├── TECHNICAL_DOC.md
+├── man.pdf                            # DFT-D3 手册
+└── DFTB+ Version 19.1 User Manual.pdf
+```
