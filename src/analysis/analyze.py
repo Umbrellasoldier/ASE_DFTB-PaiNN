@@ -526,6 +526,33 @@ def analyze_npt(log_file, skip, log_file2=None, output_dir=None, generate_plots=
 
             dpi = config.ANALYZE_DPI
 
+            def _smart_ylim(ax, data, steps, target, unit, margin_factor=0.3):
+                """裁剪 y 轴到目标区域附近，标注超出范围的极端值。"""
+                lo, hi = np.percentile(data, [2, 98])
+                view_lo = min(lo, target)
+                view_hi = max(hi, target)
+                margin = (view_hi - view_lo) * margin_factor
+                view_lo -= margin
+                view_hi += margin
+
+                d_min, d_max = np.min(data), np.max(data)
+                need_clip = (d_max > view_hi + margin) or (d_min < view_lo - margin)
+                if not need_clip:
+                    return
+
+                ax.set_ylim(view_lo, view_hi)
+
+                if d_max > view_hi:
+                    idx = np.argmax(data)
+                    ax.annotate(f'↑ {d_max:.1f} {unit} (step {int(steps[idx])})',
+                                xy=(steps[idx], view_hi), fontsize=8, color='darkred',
+                                ha='center', va='bottom')
+                if d_min < view_lo:
+                    idx = np.argmin(data)
+                    ax.annotate(f'↓ {d_min:.1f} {unit} (step {int(steps[idx])})',
+                                xy=(steps[idx], view_lo), fontsize=8, color='darkred',
+                                ha='center', va='top')
+
             n_plots = 3 if has_vol else 2
             fig, axes = plt.subplots(n_plots, 1, figsize=(10, 4 * n_plots), sharex=True)
             axes = np.atleast_1d(axes)
@@ -535,12 +562,20 @@ def analyze_npt(log_file, skip, log_file2=None, output_dir=None, generate_plots=
             axes[0].set_ylabel('Temperature (K)')
             axes[0].legend()
             axes[0].grid(True, linestyle='--', alpha=0.5)
+            axes[0].text(1.01, config.NPT_TEMPERATURE_K, f'{config.NPT_TEMPERATURE_K} K',
+                         transform=axes[0].get_yaxis_transform(),
+                         color='red', fontsize=9, va='center', clip_on=False)
+            _smart_ylim(axes[0], temps, steps, config.NPT_TEMPERATURE_K, 'K')
 
             axes[1].plot(steps, press, color='purple', linewidth=0.8, label='Pressure')
             axes[1].axhline(config.NPT_PRESSURE_BAR, color='red', linestyle='--', label=f'Target ({config.NPT_PRESSURE_BAR} bar)')
             axes[1].set_ylabel('Pressure (bar)')
             axes[1].legend()
             axes[1].grid(True, linestyle='--', alpha=0.5)
+            axes[1].text(1.01, config.NPT_PRESSURE_BAR, f'{config.NPT_PRESSURE_BAR} bar',
+                         transform=axes[1].get_yaxis_transform(),
+                         color='red', fontsize=9, va='center', clip_on=False)
+            _smart_ylim(axes[1], press, steps, config.NPT_PRESSURE_BAR, 'bar')
 
             if has_vol:
                 axes[2].plot(steps, vols, color='green', linewidth=0.8, label='Volume')
