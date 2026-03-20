@@ -25,9 +25,9 @@
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Encapsulation of a Water Molecule inside C60 Fullerene" | *JCTC*, 2021 | C₆₀ 内嵌水的理论模拟方法基准 |
-| "Interactions between H₂O and C60" | *PCCP*, 2019 | 水–C₆₀ 相互作用的量子化学分析 |
-| "IR spectroscopy of endohedral water" | *JCP* **154**, 2021 | 内嵌水的红外光谱实验与理论 |
+| [Encapsulation of a Water Molecule inside C60 Fullerene](https://doi.org/10.1021/acs.jctc.1c00662) | *JCTC*, 2021 | C₆₀ 内嵌水的理论模拟方法基准 |
+| [Interactions between H₂O and C60](https://doi.org/10.1039/c8cp04390f) | *PCCP*, 2019 | 水–C₆₀ 相互作用的量子化学分析 |
+| [IR spectroscopy of endohedral water](https://doi.org/10.1063/5.0040587) | *JCP* **154**, 2021 | 内嵌水的红外光谱实验与理论 |
 
 ### 可比对的实验观测量
 
@@ -59,8 +59,8 @@
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Cucurbituril-Based Molecular Recognition" | *Chem. Rev.*, 2015 | CB 系列主客体化学的系统综述 |
-| "High energy water clusters in cucurbituril" | *Comp. Theo. Chem.*, 2019 | CB 空腔内高能水簇的理论计算 |
+| [Cucurbituril-Based Molecular Recognition](https://doi.org/10.1021/acs.chemrev.5b00341) | *Chem. Rev.*, 2015 | CB 系列主客体化学的系统综述 |
+| [High energy water clusters in cucurbituril](https://doi.org/10.1016/j.comptc.2018.10.004) | *Comp. Theo. Chem.*, 2019 | CB 空腔内高能水簇的理论计算 |
 
 ### 可比对的实验观测量
 
@@ -94,9 +94,9 @@
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Clathrate hydrate cage dynamics" | *PCCP*, 2011 | 笼型水合物动力学的计算研究 |
-| "Ab Initio Study of H₂ Storage in Water Clathrates" | *JCTN*, 2010 | 水合物笼储氢的从头算研究 |
-| "Structure H CO₂ clathrate hydrate modeling" | *JPC C*, 2022 | CO₂ 水合物笼结构建模 |
+| [Clathrate hydrate cage dynamics](https://doi.org/10.1039/c1cp21899a) | *PCCP*, 2011 | 笼型水合物动力学的计算研究 |
+| [Ab Initio Study of H₂ Storage in Water Clathrates](https://doi.org/10.1166/jctn.2010.1614) | *JCTN*, 2010 | 水合物笼储氢的从头算研究 |
+| [Structure H CO₂ clathrate hydrate modeling](https://doi.org/10.1021/acs.jpcc.2c04140) | *JPC C*, 2022 | CO₂ 水合物笼结构建模 |
 
 ### 可比对的实验观测量
 
@@ -127,9 +127,9 @@ beta-环糊精由 7 个葡萄糖单元组成截锥形结构，内腔疏水而外
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "beta-CD inclusion complex formation" | *PCCP*, 2018 | 环糊精包结复合物的形成机制 |
-| "MD simulations of CD complexes" | *IJMS*, 2021 | 环糊精复合物的分子动力学模拟 |
-| "beta-CD aziadamantane complexes in water" | *JPC B*, 2008 | beta-CD 在水中的主客体相互作用 |
+| [beta-CD inclusion complex formation](https://doi.org/10.1039/C8CP00530C) | *PCCP*, 2018 | 环糊精包结复合物的形成机制 |
+| [MD simulations of CD complexes](https://doi.org/10.3390/ijms22179422) | *IJMS*, 2021 | 环糊精复合物的分子动力学模拟 |
+| [beta-CD aziadamantane complexes in water](https://doi.org/10.1021/jp075493+) | *JPC B*, 2008 | beta-CD 在水中的主客体相互作用 |
 
 ### 可比对的实验观测量
 
@@ -163,8 +163,8 @@ Cryptophane-A 是由两个环三聚藜芦醇（CTV）碗通过三条乙二醇桥
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Xe kick-out exchange in cryptophane" | *PCCP*, 2024 | Xe 置换水的交换动力学 |
-| "Xe and water energetics in cryptophane-A" | *PCCP*, 2022 | Xe 与水在 Cryptophane-A 中的能量学 |
+| [Xe kick-out exchange in cryptophane](https://doi.org/10.1039/d4cp02378a) | *PCCP*, 2024 | Xe 置换水的交换动力学 |
+| [Xe and water energetics in cryptophane-A](https://doi.org/10.1039/d2cp01889f) | *PCCP*, 2022 | Xe 与水在 Cryptophane-A 中的能量学 |
 
 ### 可比对的实验观测量
 
@@ -194,9 +194,9 @@ Bambus[6]uril 是一种由 6 个甘脲单元通过亚甲基桥连接构成的大
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Bambusuril binds anions in water" | *Angew. Chem.*, 2014 | 竹节脲在水中的阴离子识别 |
-| "Bambus[n]urils: new macrocyclic anion receptors" | *Org. Lett.*, 2011 | 竹节脲大环的合成与阴离子受体性质 |
-| "Desolvation and conformation in bambusurils" | *CPL*, 2017 | 竹节脲去溶剂化与构象耦合 |
+| [Bambusuril binds anions in water](https://doi.org/10.1002/anie.201407529) | *Angew. Chem.*, 2014 | 竹节脲在水中的阴离子识别 |
+| [Bambus[n]urils: new macrocyclic anion receptors](https://doi.org/10.1021/ol201515c) | *Org. Lett.*, 2011 | 竹节脲大环的合成与阴离子受体性质 |
+| [Desolvation and conformation in bambusurils](https://doi.org/10.1016/j.cplett.2017.01.023) | *CPL*, 2017 | 竹节脲去溶剂化与构象耦合 |
 
 ### 可比对的实验观测量
 
@@ -227,8 +227,8 @@ Bambus[6]uril 是一种由 6 个甘脲单元通过亚甲基桥连接构成的大
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Crown ether complexes: structures and selectivity" | *Chem. Rev.*, 1985 | 冠醚配合物结构与选择性的经典综述 |
-| Pedersen Nobel Lecture | 1987 | 冠醚化学的奠基性工作 |
+| [Crown ether complexes: structures and selectivity](https://doi.org/10.1021/cr00068a003) | *Chem. Rev.*, 1985 | 冠醚配合物结构与选择性的经典综述 |
+| [Pedersen Nobel Lecture](https://www.nobelprize.org/prizes/chemistry/1987/pedersen/lecture/) | 1987 | 冠醚化学的奠基性工作 |
 
 ### 可比对的实验观测量
 
@@ -283,8 +283,8 @@ Bambus[6]uril 对卤素阴离子具有极强的结合能力，Kₐ 达 10⁷ M�
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Bambusuril binds anions in water" | *Angew. Chem.*, 2014 | 竹节脲在水中的阴离子结合 |
-| "Anion selectivity in bambusurils" | *JACS*, 2012 | 竹节脲的阴离子选择性机制 |
+| [Bambusuril binds anions in water](https://doi.org/10.1002/anie.201407529) | *Angew. Chem.*, 2014 | 竹节脲在水中的阴离子结合 |
+| [Anion selectivity in bambusurils](https://doi.org/10.1021/ja3066905) | *JACS*, 2012 | 竹节脲的阴离子选择性机制 |
 
 ### 可比对的实验观测量
 

@@ -42,27 +42,27 @@ CNT 内径 ~0.8 nm 时，水分子被迫形成单列链（single-file chain）�
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| Dellago et al., "Mechanism of Fast Proton Transport along 1D Water Chains Confined in CNTs" | *JACS* **132**, 2010 (DOI: 10.1021/ja1046704) | 路径积分 MD 揭示限域水链中无势垒 Zundel–Zundel 质子传递，迁移率超体相 40 倍 |
-| Cao et al., "Nature of proton transport in a water-filled CNT and in liquid water" | *PCCP* **15**, 2013 (DOI: 10.1039/c3cp50218j) | 对比限域 vs 体相质子动力学，鉴定畸变 Zundel 水合结构 |
-| Goyal et al., "Ab Initio MD Simulation of Water Transport through Short CNTs" | *ACS Omega* **7**, 2022 (DOI: 10.1021/acsomega.2c05588) | **非周期短 CNT 的 AIMD**，直接处理端口边界条件问题 |
-| Elstner et al., "Molecular Simulation of Water: DFTB Based Models" | *JPCB* **118**, 2014 (DOI: 10.1021/jp503372v) | DFTB3/3ob-3-1 对水和质子化的系统验证 |
-| "Dynamics and vibrational spectroscopy of quasi-1D water wires in CNTs" | *Scientific Reports*, 2025 | 最新 AIMD：(6,2)/(6,4)/(6,6) CNT 中限域水振动频率蓝移 200–300 cm⁻¹ |
+| [Dellago et al., "Mechanism of Fast Proton Transport along 1D Water Chains Confined in CNTs"](https://doi.org/10.1021/ja1046704) | *JACS* **132**, 2010 | 路径积分 MD 揭示限域水链中无势垒 Zundel–Zundel 质子传递，迁移率超体相 40 倍 |
+| [Cao et al., "Nature of proton transport in a water-filled CNT and in liquid water"](https://doi.org/10.1039/c3cp50218j) | *PCCP* **15**, 2013 | 对比限域 vs 体相质子动力学，鉴定畸变 Zundel 水合结构 |
+| [Goyal et al., "Ab Initio MD Simulation of Water Transport through Short CNTs"](https://doi.org/10.1021/acsomega.2c05588) | *ACS Omega* **7**, 2022 | **非周期短 CNT 的 AIMD**，直接处理端口边界条件问题 |
+| [Elstner et al., "Molecular Simulation of Water: DFTB Based Models"](https://doi.org/10.1021/jp503372v) | *JPCB* **118**, 2014 | DFTB3/3ob-3-1 对水和质子化的系统验证 |
+| [Dynamics and vibrational spectroscopy of quasi-1D water wires in CNTs](https://doi.org/10.1038/s41598-025-85874-z) | *Scientific Reports*, 2025 | 最新 AIMD：(6,2)/(6,4)/(6,6) CNT 中限域水振动频率蓝移 200–300 cm⁻¹ |
 
 #### 实验
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| Hummer, Rasaiah & Noworyta | *Nature* **414**, 188 (2001) | 经典 MD 预测 CNT 中水的突发性填充与传输 |
-| Kolesnikov et al. | *Phys. Rev. Lett.* **93**, 035503 (2004) | **INS 实验**证实 CNT 内限域水异常低频模式 |
-| Tunuguntla et al. | *Science* **357**, 792 (2017) | 0.8 nm CNT 中超快水/质子传输 |
-| Noy et al. | *Nature Nanotech.* **11**, 2016 (DOI: 10.1038/nnano.2016.43) | 亚纳米 CNT 中质子传输速率超体相一个数量级 |
+| [Hummer, Rasaiah & Noworyta](https://doi.org/10.1038/35102535) | *Nature* **414**, 188 (2001) | 经典 MD 预测 CNT 中水的突发性填充与传输 |
+| [Kolesnikov et al.](https://doi.org/10.1103/PhysRevLett.93.035503) | *Phys. Rev. Lett.* **93**, 035503 (2004) | **INS 实验**证实 CNT 内限域水异常低频模式 |
+| [Tunuguntla et al.](https://doi.org/10.1126/science.aan2438) | *Science* **357**, 792 (2017) | 0.8 nm CNT 中超快水/质子传输 |
+| [Noy et al.](https://doi.org/10.1038/nnano.2016.43) | *Nature Nanotech.* **11**, 2016 | 亚纳米 CNT 中质子传输速率超体相一个数量级 |
 
 #### Delta 学习方法学
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| Implicit Delta Learning of High Fidelity NNPs | arXiv:2412.06064, 2024 | Delta learning 利用廉价 QM（如 DFTB）基线降低高精度标签需求 |
-| Paesani et al., Δ-ML for MB-pol water potential | 2022 | Delta-ML 修正水势函数至 CCSD(T) 精度的范例 |
+| [Implicit Delta Learning of High Fidelity NNPs](https://arxiv.org/abs/2412.06064) | arXiv:2412.06064, 2024 | Delta learning 利用廉价 QM（如 DFTB）基线降低高精度标签需求 |
+| [Paesani et al., Δ-ML for MB-pol water potential](https://doi.org/10.1021/acs.jctc.2c00151) | *JCTC* **18**, 2022 | Delta-ML 修正水势函数至 CCSD(T) 精度的范例 |
 
 ### 可比对的实验观测量
 
@@ -111,27 +111,27 @@ g-C₃N₄ 由庚嗪 (C₆N₇) 单元通过桥连 N 原子构成二维网络。
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Computational study of water adsorption and dissociative mechanisms impacting g-C₃N₄" | *Int. J. Hydrogen Energy*, 2025 | **同时使用 DFT、SCC-DFTB 和 ReaxFF** 研究水在 g-C₃N₄ 上的解离 |
-| Cheng et al., "Adsorption and photocatalytic splitting of water on g-C₃N₄" | *PCCP*, 2014 | **DFT + DFTB 联合方法**研究水氧化和 H⁺ 还原 |
-| Ehrmaier et al., "Mechanism of Photocatalytic Water Splitting with g-C₃N₄" | *J. Phys. Chem. A* **121**, 2017 (DOI: 10.1021/acs.jpca.7b04594) | 庚嗪–水氢键复合物中的电子/质子转移 |
-| Kwan et al., "Carbon Nitride Photocatalysts: A Computational Perspective" | *J. Phys. Chem. C*, 2011 | DFT/TD-DFT 对三嗪/庚嗪簇模型水分解热力学 |
-| Zhu et al., "Review on DFT calculation of s-triazine-based carbon nitride" | *Carbon Energy* **1**, 2019 | DFT 方法在 g-C₃N₄ 体系的系统综述 |
+| [Computational study of water adsorption and dissociative mechanisms impacting g-C₃N₄](https://doi.org/10.1016/j.ijhydene.2024.11.353) | *Int. J. Hydrogen Energy*, 2025 | **同时使用 DFT、SCC-DFTB 和 ReaxFF** 研究水在 g-C₃N₄ 上的解离 |
+| [Cheng et al., "Adsorption and photocatalytic splitting of water on g-C₃N₄"](https://doi.org/10.1039/C4CP02567A) | *PCCP* **16**, 2014 | **DFT + DFTB 联合方法**研究水氧化和 H⁺ 还原 |
+| [Ehrmaier et al., "Mechanism of Photocatalytic Water Splitting with g-C₃N₄"](https://doi.org/10.1021/acs.jpca.7b04594) | *J. Phys. Chem. A* **121**, 2017 | 庚嗪–水氢键复合物中的电子/质子转移 |
+| [Kwan et al., "Carbon Nitride Photocatalysts: A Computational Perspective"](https://doi.org/10.1021/jp210266b) | *J. Phys. Chem. C* **116**, 2012 | DFT/TD-DFT 对三嗪/庚嗪簇模型水分解热力学 |
+| [Zhu et al., "Review on DFT calculation of s-triazine-based carbon nitride"](https://doi.org/10.1002/cey2.19) | *Carbon Energy* **1**, 2019 | DFT 方法在 g-C₃N₄ 体系的系统综述 |
 
 #### 实验（机理验证）
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| Wang et al. | *Nature Mater.* **8**, 76 (2009) | **里程碑**：首次报道 g-C₃N₄ 无金属光催化产氢 |
-| Giusto et al. (MPI) | 2025 | 逐步捕获 C₃N₄–水界面的质子耦合电子转移 |
-| "Breaking through water-splitting bottlenecks with fluorination" | *Nature Commun.* **13**, 2022 | F 掺杂修饰 OER 路径 |
-| "Promoting Proton Donation through H-bond Breaking on C₃N₄" | *ACS Nano* **18**, 2024 | 暴露 N 原子与水形成氢键促进质子转移 |
+| [Wang et al.](https://doi.org/10.1038/nmat2317) | *Nature Mater.* **8**, 76 (2009) | **里程碑**：首次报道 g-C₃N₄ 无金属光催化产氢 |
+| [Giusto et al. (MPI)](https://doi.org/10.1038/s41586-025-08775-1) | *Nature*, 2025 | 逐步捕获 C₃N₄–水界面的质子耦合电子转移 |
+| [Breaking through water-splitting bottlenecks with fluorination](https://doi.org/10.1038/s41467-022-33420-8) | *Nature Commun.* **13**, 2022 | F 掺杂修饰 OER 路径 |
+| [Promoting Proton Donation through H-bond Breaking on C₃N₄](https://doi.org/10.1021/acsnano.4c05765) | *ACS Nano* **18**, 2024 | 暴露 N 原子与水形成氢键促进质子转移 |
 
 #### ML 势函数
 
 | 文献 | 期刊/年份 | 核心内容 |
 |------|-----------|----------|
-| "Integrating ML Potential and XAS for Disordered Carbon Nitrides" | *Chem. Mater.* **35**, 2023 | ML 势函数用于碳氮化物结构探索 |
-| "Deep NN Potential for Multilayer g-C₃N₄" | 2024 | 深度神经网络势函数用于 g-C₃N₄ MD |
+| [Integrating ML Potential and XAS for Disordered Carbon Nitrides](https://doi.org/10.1021/acs.chemmater.3c01958) | *Chem. Mater.* **35**, 2023 | ML 势函数用于碳氮化物结构探索 |
+| [Deep NN Potential for Multilayer g-C₃N₄](https://doi.org/10.1021/acs.jpclett.4c00595) | *J. Phys. Chem. Lett.*, 2024 | 深度神经网络势函数用于 g-C₃N₄ MD |
 
 ### 可比对的实验观测量
 
