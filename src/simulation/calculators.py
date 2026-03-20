@@ -31,7 +31,11 @@ from simulation.settings import collect_environment_summary
 
 def _build_angular_momentum(symbols):
     """根据实际元素动态生成 MaxAngularMomentum 块（3ob-3-1 约定）。"""
-    mapping = {'H': '"s"', 'C': '"p"', 'N': '"p"', 'O': '"p"', 'S': '"d"'}
+    mapping = {
+        'H': '"s"',  'C': '"p"',  'N': '"p"',  'O': '"p"',  'S': '"d"',
+        'F': '"p"',  'P': '"d"',  'Cl': '"d"', 'Br': '"d"', 'I': '"d"',
+        'Na': '"p"', 'K': '"p"',  'Ca': '"p"', 'Mg': '"p"', 'Zn': '"d"',
+    }
     unique = sorted(set(symbols))
     lines = '\n'.join(f'    {element} = {mapping[element]}' for element in unique if element in mapping)
     return '{\n' + lines + '\n}'
@@ -40,11 +44,14 @@ def _build_angular_momentum(symbols):
 def _build_hubbard_derivs(symbols):
     """根据实际元素动态生成 HubbardDerivs 块（3ob-3-1 标准值）。"""
     values = {
-        'H': config.DFTB_HUBBARD_H,
-        'C': config.DFTB_HUBBARD_C,
-        'N': config.DFTB_HUBBARD_N,
-        'O': config.DFTB_HUBBARD_O,
-        'S': config.DFTB_HUBBARD_S,
+        'H': config.DFTB_HUBBARD_H,   'C': config.DFTB_HUBBARD_C,
+        'N': config.DFTB_HUBBARD_N,   'O': config.DFTB_HUBBARD_O,
+        'S': config.DFTB_HUBBARD_S,   'F': config.DFTB_HUBBARD_F,
+        'P': config.DFTB_HUBBARD_P,   'Cl': config.DFTB_HUBBARD_Cl,
+        'Br': config.DFTB_HUBBARD_Br, 'I': config.DFTB_HUBBARD_I,
+        'Na': config.DFTB_HUBBARD_Na, 'K': config.DFTB_HUBBARD_K,
+        'Ca': config.DFTB_HUBBARD_Ca, 'Mg': config.DFTB_HUBBARD_Mg,
+        'Zn': config.DFTB_HUBBARD_Zn,
     }
     unique = sorted(set(symbols))
     lines = '\n'.join(f'    {element} = {values[element]}' for element in unique if element in values)
