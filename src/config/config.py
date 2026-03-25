@@ -13,7 +13,7 @@
 
 # 是否使用 PaiNN Delta 修正（True = DFTB3+D3+PaiNN，False = 纯 DFTB3+D3）
 # 对所有体系、所有模拟脚本全局生效。
-USE_PAINN = False
+USE_PAINN = True
 
 # 体系周期性（True = PBC+Ewald+kpts，False = 真空，关闭 Ewald 和 kpts）
 # 对所有结构读取、计算器构建和 MD 任务全局生效。
@@ -117,8 +117,9 @@ RESTART_FROM = None
 # ==============================================================================
 
 # 默认工作流阶段。推荐：['minimize', 'nve', 'nvt']
+# 含频率验证：['minimize', 'freq', 'nve', 'nvt']（minimize 后验证结构为真极小）
 # 如需在 NVT 后继续做实验性 NPT，请显式加入 'npt'
-WORKFLOW_STAGES = ['minimize', 'nve', 'nvt', 'npt']
+WORKFLOW_STAGES = ['minimize', 'freq']
 
 # 工作流根目录名；实际输出目录格式为 output/YYYYMMDD_HHMMSS_workflow/
 WORKFLOW_ROOT_NAME = 'workflow'
@@ -134,6 +135,9 @@ WORKFLOW_ENABLE_ANALYSIS = True
 
 # 工作流失败策略。推荐保持 True，任一关键阶段失败后立即停止下游阶段。
 WORKFLOW_STOP_ON_FAILURE = True
+
+# 频率计算门控：允许的最大虚频数。0 = 要求真极小（无虚频）；> 0 宽松
+WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 0
 
 # NVE 门控：R = std(Etot) / std(Ekin) 必须小于该阈值
 WORKFLOW_NVE_MAX_R = 1e-3
@@ -153,7 +157,7 @@ WORKFLOW_NPT_MAX_PRESSURE_DEVIATION_RATIO = 0.20
 MINIMIZE_INPUT_STRUCTURE = '/home/caoxiangyu/delta_painn_lammps/ase_painn/structure/structure.xyz'
 
 # 力收敛阈值（eV/Å）
-MINIMIZE_FORCE_CONVERGENCE = 0.05
+MINIMIZE_FORCE_CONVERGENCE = 0.01
 
 # 优化器类型：'LBFGS' 或 'BFGS'
 MINIMIZE_OPTIMIZER = 'LBFGS'
@@ -358,6 +362,43 @@ ANNEAL_LOG_FILE = 'anneal_info.log'
 
 # SCC 精度
 ANNEAL_SCC_TOLERANCE = SCC_TOLERANCE_NORMAL
+
+# ==============================================================================
+# 频率计算参数（有限差分 Hessian，基于 ASE Vibrations）
+# ==============================================================================
+
+# 输入结构文件（应为充分优化的结构，建议 Fmax < 0.01 eV/Å）
+FREQ_INPUT_STRUCTURE = '/home/caoxiangyu/delta_painn_lammps/ase_painn/output/20260325_113403_workflow/01_minimize/optimized_structure.xyz'
+
+# SCC 精度（频率计算需要高精度力，建议使用 TIGHT）
+FREQ_SCC_TOLERANCE = SCC_TOLERANCE_TIGHT
+
+# 有限差分位移步长（Å，ASE 默认 0.01）
+FREQ_DELTA = 0.01
+
+# 每个方向位移次数（2 = 中心差分 ±δ；4 = 高阶差分 ±δ, ±2δ）
+FREQ_NFREE = 2
+
+# 是否计算热力学量（ZPE、亥姆霍兹自由能）。仅对孤立分子有效（SYSTEM_PERIODIC=False）
+FREQ_ENABLE_THERMO = False
+
+# 热力学计算温度（K）
+FREQ_THERMO_TEMPERATURE_K = 300.0
+
+# 近零模式过滤阈值（meV）。低于此值的模式不参与热力学计算（分子有 6 个平动/转动近零模）
+FREQ_ZERO_MODE_THRESHOLD_MEV = 5.0
+
+# 频率输出文件名（CSV：mode_index, frequency_cm1, is_imaginary）
+FREQ_OUTPUT_CSV = 'frequencies.csv'
+
+# 振动摘要日志文件名
+FREQ_LOG_FILE = 'freq_info.log'
+
+# 振动谱 Lorentzian 展宽半宽（cm⁻¹）。0 = 仅 stick spectrum
+FREQ_BROADENING_CM1 = 10.0
+
+# 振动谱显示上限（cm⁻¹）
+FREQ_SPECTRUM_MAX_CM1 = 4000.0
 
 # ==============================================================================
 # 通用分析参数

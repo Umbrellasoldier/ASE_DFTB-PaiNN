@@ -9,6 +9,8 @@ import simulation.run_workflow as workflow
 
 def test_validate_stages_accepts_valid_order_and_rejects_invalid():
     assert workflow._validate_stages(['minimize', 'nve', 'nvt']) == ['minimize', 'nve', 'nvt']
+    assert workflow._validate_stages(['minimize', 'freq', 'nve', 'nvt']) == ['minimize', 'freq', 'nve', 'nvt']
+    assert workflow._validate_stages(['minimize', 'freq']) == ['minimize', 'freq']
 
     with pytest.raises(ValueError, match='不能为空'):
         workflow._validate_stages([])
@@ -119,6 +121,19 @@ def test_resolve_stage_start_covers_fresh_restart_and_handoff(tmp_path):
         'handoff_from': None,
         'start_mode': 'fresh',
     }
+    # freq 不论 resume 开关和 checkpoint 是否存在，始终 fresh
+    assert workflow._resolve_stage_start(
+        stage='freq',
+        checkpoint_file=str(current_checkpoint),
+        resume_enabled=True,
+        previous_stage='minimize',
+        previous_structure=str(structure_file),
+        previous_checkpoint=str(upstream_checkpoint),
+    ) == {
+        'restart_from': None,
+        'handoff_from': None,
+        'start_mode': 'fresh',
+    }
     with pytest.raises(FileNotFoundError, match='最终 checkpoint'):
         workflow._resolve_stage_start(
             stage='nvt',
@@ -158,6 +173,15 @@ def test_evaluate_gate_for_all_stage_types(tmp_path, monkeypatch):
         {'temp_mean': 300.0, 'pressure_mean': 1.0, 'temp_deviation_ratio': 0.06, 'pressure_deviation_ratio': 0.08},
     )['passed'] is False
 
+    # freq 门控
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_FREQ_MAX_IMAGINARY_MODES', 0)
+    assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 0, 'success': True}, None)['passed'] is True
+    assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 3, 'success': True}, None)['passed'] is False
+
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_FREQ_MAX_IMAGINARY_MODES', 3)
+    assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 2, 'success': True}, None)['passed'] is True
+    assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 4, 'success': True}, None)['passed'] is False
+
 
 def test_run_stage_analysis_dispatch(monkeypatch, tmp_path):
     calls = []
@@ -169,6 +193,7 @@ def test_run_stage_analysis_dispatch(monkeypatch, tmp_path):
 
     stage_result = {'log_file': 'stage.log', 'output_dir': str(tmp_path)}
     assert workflow._run_stage_analysis('minimize', stage_result) is None
+    assert workflow._run_stage_analysis('freq', {'stage': 'freq', 'csv_file': 'freq.csv', 'output_dir': str(tmp_path)}) is None
     assert workflow._run_stage_analysis('nve', stage_result) == {'stage': 'nve'}
     assert workflow._run_stage_analysis('nvt', stage_result) == {'stage': 'nvt'}
     assert workflow._run_stage_analysis('npt', stage_result) == {'stage': 'npt'}

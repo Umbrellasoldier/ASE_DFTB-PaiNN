@@ -26,20 +26,23 @@ from analysis.analyze import analyze_npt, analyze_nve, analyze_nvt
 from simulation.calculators import checkpoint_basename, create_output_dir, setup_environment
 from simulation.settings import describe_exception, initialize_settings_snapshot, load_settings_snapshot, update_settings_snapshot
 from simulation.run_minimize import run_minimize_stage
+from simulation.run_freq import run_freq_stage
 from simulation.run_npt import run_npt_stage
 from simulation.run_nve import run_nve_stage
 from simulation.run_nvt import run_nvt_stage
 
-_STAGE_ORDER = ['minimize', 'nve', 'nvt', 'npt']
+_STAGE_ORDER = ['minimize', 'freq', 'nve', 'nvt', 'npt']
 _STATUS_FILE_NAME = 'workflow_status.json'
 _STAGE_RUNNERS = {
     'minimize': run_minimize_stage,
+    'freq': run_freq_stage,
     'nve': run_nve_stage,
     'nvt': run_nvt_stage,
     'npt': run_npt_stage,
 }
 _STAGE_DEFAULT_INPUTS = {
     'minimize': lambda: config.MINIMIZE_INPUT_STRUCTURE,
+    'freq': lambda: config.FREQ_INPUT_STRUCTURE,
     'nve': lambda: config.NVE_INPUT_STRUCTURE,
     'nvt': lambda: config.NVT_INPUT_STRUCTURE,
     'npt': lambda: config.NPT_INPUT_STRUCTURE,
@@ -164,6 +167,9 @@ def _workflow_snapshot_outputs(status_path, status):
 
 
 def _run_stage_analysis(stage, stage_result):
+    if stage in ('minimize', 'freq'):
+        return None
+
     log_file = stage_result.get('log_file')
     if not log_file:
         return None
@@ -182,6 +188,21 @@ def _run_stage_analysis(stage, stage_result):
 
 
 def _evaluate_gate(stage, stage_result, analysis_result):
+    if stage == 'freq':
+        n_imag = stage_result.get('n_imaginary_modes', 0)
+        max_imag = config.WORKFLOW_FREQ_MAX_IMAGINARY_MODES
+        passed = n_imag <= max_imag
+        return {
+            'passed': passed,
+            'criterion': f'n_imaginary_modes <= {max_imag}',
+            'observed': n_imag,
+            'reason': (
+                f'虚频数 {n_imag}，阈值 ≤ {max_imag}，通过'
+                if passed else
+                f'虚频数 {n_imag} > {max_imag}，结构可能未充分优化或为过渡态'
+            ),
+        }
+
     if stage == 'minimize':
         structure_file = stage_result.get('structure_file')
         passed = bool(stage_result.get('success')) and bool(structure_file) and os.path.isfile(structure_file)
@@ -265,7 +286,7 @@ def _completed_checkpoint(stage_info):
 
 
 def _resolve_stage_start(stage, checkpoint_file, resume_enabled, previous_stage, previous_structure, previous_checkpoint):
-    if stage == 'minimize':
+    if stage in ('minimize', 'freq'):
         return {'restart_from': None, 'handoff_from': None, 'start_mode': 'fresh'}
 
     restart_from = checkpoint_file if resume_enabled and os.path.isfile(checkpoint_file) else None
@@ -283,8 +304,8 @@ def _resolve_stage_start(stage, checkpoint_file, resume_enabled, previous_stage,
 
 
 def _run_stage(stage, input_file, stage_dir, checkpoint_file, restart_from, handoff_from, environment):
-    if stage == 'minimize':
-        return run_minimize_stage(
+    if stage in ('minimize', 'freq'):
+        return _STAGE_RUNNERS[stage](
             input_file=input_file,
             output_dir=stage_dir,
             show_guidance=False,
@@ -387,6 +408,19 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
                     },
                 )
                 continue
+            if stage in ('freq',):
+                # freq 无 structure_file 属于正常，直接接受跳过
+                print(f'[SKIP] {stage} 已完成：{stage_info["directory"]}')
+                update_settings_snapshot(
+                    workflow_dir,
+                    outputs=_workflow_snapshot_outputs(status_path, status),
+                    status={
+                        'state': 'running',
+                        'current_stage': None,
+                        'completed': status.get('completed', False),
+                    },
+                )
+                continue
             stage_info['status'] = 'pending'
             stage_info['error'] = '状态文件显示已完成，但输出结构缺失，已重置为 pending。'
 
@@ -395,9 +429,11 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
     for stage in stages:
         stage_info = status['stages'][stage]
         if stage_info['status'] == 'completed':
-            previous_structure = _completed_structure(stage_info) or previous_structure
-            previous_checkpoint = _completed_checkpoint(stage_info)
-            previous_stage = stage
+            completed_structure = _completed_structure(stage_info)
+            if completed_structure:
+                previous_structure = completed_structure
+                previous_checkpoint = _completed_checkpoint(stage_info)
+                previous_stage = stage
             continue
 
         stage_dir = stage_info['directory']
@@ -507,9 +543,10 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
                 print(f'[FAIL] {message}')
                 continue
 
-            previous_stage = stage
-            previous_structure = stage_result.get('structure_file') or previous_structure
-            previous_checkpoint = stage_result.get('checkpoint_file')
+            if stage_result.get('structure_file'):
+                previous_stage = stage
+                previous_structure = stage_result['structure_file']
+                previous_checkpoint = stage_result.get('checkpoint_file')
             print(f'[PASS] {stage}: {gate_result["reason"]}')
         except Exception as exc:
             error_message = describe_exception(exc)

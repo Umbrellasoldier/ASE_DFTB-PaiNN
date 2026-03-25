@@ -24,13 +24,24 @@ python simulation/run_minimize.py [--input-file X] [--output-dir DIR]
 python simulation/run_nve.py [--input-file X] [--output-dir DIR]
 python simulation/run_nvt.py [--input-file X] [--output-dir DIR]
 python simulation/run_npt.py [--input-file X] [--output-dir DIR]
+python simulation/run_anneal.py [--input-file X] [--output-dir DIR]
+python simulation/run_freq.py [--input-file X] [--output-dir DIR]
 python simulation/run_workflow.py [--resume-dir DIR]
 
 # Run analysis (from src/ directory)
 python analysis/analyze.py nve <log> [--skip N]
+python analysis/analyze.py nvt <log> [--skip N]
+python analysis/analyze.py npt <log> [--skip N]
 python analysis/rdf.py <traj> [--skip 100]
 python analysis/msd.py <traj> [--skip 100]
+python analysis/vdos.py <traj> [--skip 100]
 python analysis/hbond.py <traj> [--mode water|peptide]
+python analysis/rmsd.py <traj> [--skip 100]
+python analysis/rg.py <traj> [--skip 100]
+python analysis/dihedrals.py <traj> [--skip 100]
+python analysis/secondary_structure.py <traj> [--skip 100]
+python analysis/convert.py <traj> [--format xyz|extxyz]
+python analysis/freq.py <frequencies.csv> [--broadening 10] [--freq-max 4000]
 ```
 
 ## Architecture
@@ -38,14 +49,26 @@ python analysis/hbond.py <traj> [--mode water|peptide]
 ### `src/config/config.py` — Single Source of Truth
 All simulation parameters, paths, physical constants, and analysis settings live here. Exported via `from .config import *` in `__init__.py`. Key global switches: `USE_PAINN` (True=hybrid, False=pure DFTB3+D3), `SYSTEM_PERIODIC` (True=PBC+Ewald, False=vacuum).
 
+The 3ob-3-1 parameter set supports 15 elements: H, C, N, O, S, F, P, Cl, Br, I, Na, K, Ca, Mg, Zn. `calculators.py` dynamically builds DFTB+ `MaxAngularMomentum` and `HubbardDerivs` blocks based on which elements are actually present in the structure.
+
 ### `src/simulation/` — MD Engines
-- **`calculators.py`**: Factory functions for DFTB+, PaiNN, and hybrid (SumCalculator) calculators. Dynamically builds DFTB+ input blocks (Hubbard derivatives, angular momentum) based on which elements (H/C/N/O/S) are present. Also provides `prepare_md_start()` which unifies three startup modes (fresh/restart/handoff), checkpoint save/load, output directory creation, and a `working_directory()` context manager for DFTB+ temp file isolation.
+- **`calculators.py`**: Factory functions for DFTB+, PaiNN, and hybrid (SumCalculator) calculators. Also provides `prepare_md_start()` which unifies three startup modes (fresh/restart/handoff), checkpoint save/load, output directory creation, and a `working_directory()` context manager for DFTB+ temp file isolation.
 - **`run_*.py`**: One module per ensemble (minimize, nve, nvt, npt, anneal). Each exposes a `run_<stage>_stage()` entry point and a `main()` with argparse CLI.
 - **`run_workflow.py`**: Orchestrates sequential stage execution (minimize→nve→nvt→npt) with automatic inter-stage handoff and gate-based quality control (NVE energy conservation R < 1e-3, NVT temperature stability ±10%). Stage order is validated — must follow the fixed ordering.
 - **`settings.py`**: Auto-generates `run_settings.txt` and `run_settings.json` snapshots per run for reproducibility. Workflow state tracked in `workflow_status.json` for resume support.
 
 ### `src/analysis/` — Post-Processing
-Each analysis tool (rdf, msd, vdos, hbond, rmsd, dihedrals, rg, secondary_structure) is a standalone CLI script that reads trajectory files and produces CSV + PNG output in timestamped directories.
+Each analysis tool is a standalone CLI script that reads trajectory or log files and produces CSV + PNG output in timestamped directories:
+- **`analyze.py`**: Parses structured log files (NVE/NVT/NPT) using regex patterns. Also provides `analyze_nve/nvt/npt()` functions called by `run_workflow.py` for gate evaluation.
+- **`rdf/msd/vdos/hbond`**: Trajectory-based property calculations for water/periodic systems.
+- **`rmsd/rg/dihedrals/secondary_structure`**: Peptide/macromolecule-specific analysis; require appropriate trajectory files.
+- **`convert.py`**: Trajectory format conversion utility.
+
+### Log Formats (parsed by `analyze.py`)
+```
+# NVE/NVT: Step: {step} | N: {n} | V: {vol} | T: {temp} K | Etot: {etot} eV | Epot: {epot} eV | Ekin: {ekin} eV
+# NPT:     Step: {step} | N: {n} | P: {pres} bar | T: {temp} K | V: {vol} Å³ | Etot: ... | Epot: ... | Ekin: ...
+```
 
 ### Import Convention
 All `src/` modules resolve imports via sys.path manipulation:

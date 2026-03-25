@@ -18,6 +18,7 @@
   - [4.5 NPT 等温等压系综](#45-npt-等温等压系综simulationrun_nptpy实验性)
   - [4.6 退火模拟](#46-退火模拟simulationrun_annealpy)
   - [4.7 断点续算](#47-断点续算checkpoint--restart)
+  - [4.8 频率计算](#48-频率计算simulationrun_freqpy)
 - [5. 后处理分析](#5-后处理分析)
   - [5.1 能量 / 温度 / 压强统计](#51-能量--温度--压强统计analysisanalyzepy)
   - [5.2 径向分布函数](#52-径向分布函数analysisrdfpy)
@@ -28,6 +29,7 @@
   - [5.7 Ramachandran 图](#57-ramachandran-图analysisdihedralspy)
   - [5.8 回旋半径与末端距离](#58-回旋半径与末端距离analysisrgpy)
   - [5.9 二级结构时序](#59-二级结构时序analysissecondary_structurepy)
+  - [5.10 振动频率谱](#510-振动频率谱analysisfreqpy)
 - [6. 已验证实验记录](#6-已验证实验记录)
   - [6.1 NVE 数值稳定性测试](#61-nve-数值稳定性测试)
   - [6.2 NVT Langevin 摩擦系数扫描](#62-nvt-langevin-摩擦系数扫描)
@@ -198,15 +200,17 @@ output/YYYYMMDD_HHMMSS_<task>/
 
 可选：
    python simulation/run_anneal.py    退火/构象搜索
+   python simulation/run_freq.py      频率计算（优化后验证 / 热力学量）
    python simulation/run_npt.py       体积弛豫（需应力训练模型）
-   或将 'npt' 加入 WORKFLOW_STAGES 交给统一工作流执行
+   或将 'freq' / 'npt' 加入 WORKFLOW_STAGES 交给统一工作流执行
+   含频率验证：WORKFLOW_STAGES = ['minimize', 'freq', 'nve', 'nvt']
 ```
 
 ---
 
 ## 3. 配置文件详解（`src/config/config.py`）
 
-所有参数按 13 个命名部分组织，用户只需编辑此文件：
+所有参数按 14 个命名部分组织，用户只需编辑此文件：
 
 | 部分 | 内容 |
 |------|------|
@@ -221,6 +225,7 @@ output/YYYYMMDD_HHMMSS_<task>/
 | NVT 参数 | NVT 输入、目标温度、Langevin 参数、输出与 SCC |
 | NPT 参数 | NPT 输入、目标温压、弛豫参数、输出与 SCC |
 | 退火模拟参数 | 退火输入、温度程序、Langevin 参数、输出与 SCC |
+| 频率计算参数 | 输入结构、SCC精度、位移步长、热力学开关、输出 |
 | 通用分析参数 | 跳帧数、移动平均窗口、输出 DPI |
 | 专项分析参数 | RDF/MSD/VDOS/氢键/多肽专项分析 |
 
@@ -385,6 +390,38 @@ python simulation/run_anneal.py
 
 ---
 
+### 4.8 频率计算（`simulation/run_freq.py`）
+
+对已优化结构进行有限差分 Hessian 计算，输出振动频率（cm⁻¹）和可选热力学量：
+
+- **输入结构**：应为充分优化的结构（建议 Fmax < 0.01 eV/Å）
+- **计算代价**：`FREQ_NFREE × 3N` 次力评估（默认 6N；192 原子体系约 1152 次）
+- **内建续算**：ASE 自动缓存已完成位移，中断后可从断点继续，无需手动 checkpoint
+
+| 参数（频率计算参数） | 默认值 | 说明 |
+|-------------------|--------|------|
+| `FREQ_DELTA` | `0.01` Å | 有限差分位移步长 |
+| `FREQ_SCC_TOLERANCE` | `1e-8` | 高精度 SCC（TIGHT） |
+| `FREQ_ENABLE_THERMO` | `False` | 是否计算 ZPE/亥姆霍兹自由能（仅孤立分子） |
+| `FREQ_THERMO_TEMPERATURE_K` | `300.0` K | 热力学计算温度 |
+
+```bash
+python simulation/run_freq.py --input-file output/.../optimized_structure.xyz
+```
+
+**注意**：若 `SYSTEM_PERIODIC=True`（周期盒），频率为 Γ 点近似，不含声子色散。
+**虚频判断**：`n_imaginary_modes > 6` 表明结构未充分收敛或为过渡态。
+
+**工作流集成**：将 `'freq'` 加入 `WORKFLOW_STAGES` 的 minimize 之后即可自动运行。门控条件由 `WORKFLOW_FREQ_MAX_IMAGINARY_MODES`（默认 0）控制——虚频数超过该值则工作流停止，避免在未收敛结构上继续 MD。
+
+```python
+# config/config.py
+WORKFLOW_STAGES = ['minimize', 'freq', 'nve', 'nvt']
+WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 0   # 要求真极小；> 0 宽松
+```
+
+---
+
 ### 4.7 断点续算（Checkpoint / Restart）
 
 所有 MD 脚本均支持自动保存和恢复：
@@ -543,6 +580,23 @@ python analysis/secondary_structure.py <traj> --topology ref.pdb [--skip 100]
 
 ---
 
+### 5.10 振动频率谱（`analysis/freq.py`）
+
+```bash
+python analysis/freq.py <frequencies.csv> [--broadening 10] [--freq-max 4000]
+```
+
+读取 `run_freq.py` 输出的 `frequencies.csv`，绘制振动谱：
+
+- 蓝色竖线：实频（stable modes）；红色虚线：虚频（imaginary modes）
+- `--broadening`：Lorentzian 展宽半宽（cm⁻¹），0 = 仅 stick spectrum
+- `--no-broadening`：完全关闭展宽
+- `--freq-min`：频率显示下限（默认 −200，含虚频区）
+
+输出：`freq_spectrum.png`、`freq_summary.csv`（仅正值实频）
+
+---
+
 ## 6. 已验证实验记录
 
 以下记录基于液态水体系（192 原子，64 个 H₂O，12.33 Å 周期性立方盒）的参数扫描结果，供调参参考。
@@ -637,6 +691,7 @@ ase_painn/
 │   │   ├── run_nvt.py
 │   │   ├── run_npt.py
 │   │   ├── run_anneal.py
+│   │   ├── run_freq.py              ← 频率/Hessian 计算
 │   │   └── run_workflow.py
 │   └── analysis/
 │       ├── analyze.py
@@ -648,7 +703,8 @@ ase_painn/
 │       ├── rmsd.py
 │       ├── dihedrals.py
 │       ├── rg.py
-│       └── secondary_structure.py
+│       ├── secondary_structure.py
+│       └── freq.py                  ← 振动频率谱可视化
 ├── output/                            # 运行输出（自动创建，按时间戳隔离）
 ├── structure/                         # 输入结构文件
 ├── test_minimize/                     # 历史实验（参考）
