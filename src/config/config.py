@@ -13,15 +13,15 @@
 
 # 是否使用 PaiNN Delta 修正（True = DFTB3+D3+PaiNN，False = 纯 DFTB3+D3）
 # 对所有体系、所有模拟脚本全局生效。
-USE_PAINN = True
+USE_PAINN = False
 
 # 体系周期性（True = PBC+Ewald+kpts，False = 真空，关闭 Ewald 和 kpts）
 # 对所有结构读取、计算器构建和 MD 任务全局生效。
-SYSTEM_PERIODIC = True
+SYSTEM_PERIODIC = False
 
 # DFTB+ 计算标签（临时文件前缀，如 'h2o' → h2o_nvt.hsd / h2o_nvt.out）
 # 建议按体系名称设置；同样对所有 DFTB+ 任务全局生效。
-DFTB_LABEL = 'h2o'
+DFTB_LABEL = 'gen_0'
 
 # ==============================================================================
 # 路径与模型
@@ -119,7 +119,9 @@ RESTART_FROM = None
 # 默认工作流阶段。推荐：['minimize', 'nve', 'nvt']
 # 含频率验证：['minimize', 'freq', 'nve', 'nvt']（minimize 后验证结构为真极小）
 # 如需在 NVT 后继续做实验性 NPT，请显式加入 'npt'
-WORKFLOW_STAGES = ['minimize', 'freq']
+
+# WORKFLOW_STAGES = ['minimize', 'freq']
+WORKFLOW_STAGES = ['ts', 'freq', 'irc']
 
 # 工作流根目录名；实际输出目录格式为 output/YYYYMMDD_HHMMSS_workflow/
 WORKFLOW_ROOT_NAME = 'workflow'
@@ -137,7 +139,13 @@ WORKFLOW_ENABLE_ANALYSIS = True
 WORKFLOW_STOP_ON_FAILURE = True
 
 # 频率计算门控：允许的最大虚频数。0 = 要求真极小（无虚频）；> 0 宽松
-WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 0
+WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 1
+
+# 过渡态门控：要求曲率为负（true saddle point）且输出结构存在
+WORKFLOW_TS_REQUIRE_NEGATIVE_CURVATURE = True
+
+# IRC 门控：要求正反方向均收敛且正向终点结构存在
+WORKFLOW_IRC_REQUIRE_BOTH_DIRECTIONS = True
 
 # NVE 门控：R = std(Etot) / std(Ekin) 必须小于该阈值
 WORKFLOW_NVE_MAX_R = 1e-3
@@ -394,11 +402,146 @@ FREQ_OUTPUT_CSV = 'frequencies.csv'
 # 振动摘要日志文件名
 FREQ_LOG_FILE = 'freq_info.log'
 
+# 虚频判定阈值（cm⁻¹）。仅 |freq| > 此值的负频率计为真正虚频，计入 n_imaginary_modes。
+# 小于此值的负频率视为平动/转动数值噪声，不计入统计。
+# 典型值：50 cm⁻¹（可区分 -788 cm⁻¹ 真实虚频与 -12 cm⁻¹ 数值噪声）
+FREQ_IMAGINARY_THRESHOLD_CM1 = 50.0
+
 # 振动谱 Lorentzian 展宽半宽（cm⁻¹）。0 = 仅 stick spectrum
 FREQ_BROADENING_CM1 = 10.0
 
 # 振动谱显示上限（cm⁻¹）
 FREQ_SPECTRUM_MAX_CM1 = 4000.0
+
+# ==============================================================================
+# 过渡态搜索参数（Dimer 方法，基于 ASE MinModeTranslate）
+#
+# 注意：PaiNN Delta 模型基于近平衡构型训练，在过渡态几何处可能不可靠。
+# 建议先用 USE_PAINN=False 进行 TS 搜索，确认后再用 PaiNN 验证。
+# ==============================================================================
+
+# 输入结构文件（应接近过渡态的猜测构型）
+TS_INPUT_STRUCTURE = '/home/caoxiangyu/delta_painn_lammps/ase_painn/structure/xyz_output_0326/gen_0.xyz'
+
+# SCC 精度（TS 搜索需要高精度力，建议使用 TIGHT）
+TS_SCC_TOLERANCE = SCC_TOLERANCE_TIGHT
+
+# 力收敛阈值（eV/Å，TS 通常不需要与 minimize 一样严格）
+TS_FORCE_CONVERGENCE = 0.05
+
+# 最大优化步数
+TS_MAX_STEPS = 500
+
+# 输出到终端的间隔（步数）
+TS_TERMINAL_INTERVAL = 10
+
+# 是否输出详细信息（True 时附加势能输出）
+TS_VERBOSE = False
+
+# 输出结构文件名（收敛后的过渡态构型）
+TS_OUTPUT_STRUCTURE = 'ts_structure.xyz'
+
+# 优化轨迹文件名
+TS_TRAJECTORY_FILE = 'ts_search.traj'
+
+# 优化日志文件名（MinModeTranslate 格式：步数、能量、Fmax、步长、曲率）
+TS_LOG_FILE = 'ts_info.log'
+
+# Dimer 控制参数日志（旋转细节）
+TS_DIMER_LOG_FILE = 'dimer_control.log'
+
+# Dimer 本征模日志
+TS_EIGENMODE_LOG_FILE = 'dimer_eigenmode.log'
+
+# --- Dimer 方法参数 ---
+
+# 半 dimer 分离距离（Å）
+TS_DIMER_SEPARATION = 0.0001
+
+# 初始本征模方法：'gauss'（高斯随机位移）或 'displacement'（指定位移方向）
+TS_DIMER_INITIAL_EIGENMODE_METHOD = 'gauss'
+
+# 高斯随机位移标准差（Å，仅 initial_eigenmode_method='gauss' 时生效）
+TS_DIMER_GAUSS_STD = 0.1
+
+# 最大平移步长（Å）
+TS_DIMER_MAX_TRANSLATION = 0.1
+
+# 每步最大旋转次数
+TS_DIMER_MAX_NUM_ROT = 1
+
+# 是否使用共轭梯度法平移
+TS_DIMER_CG_TRANSLATION = True
+
+# 随机种子（None = 不固定；设为整数可复现初始本征模）
+TS_DIMER_RANDOM_SEED = None
+
+# ==============================================================================
+# IRC（内禀反应坐标）参数
+#
+# 从过渡态沿虚频方向追踪最小能量路径到反应物和产物。
+# 使用质量加权最速下降法（Mass-Weighted Steepest Descent）。
+# 需要收敛的 TS 结构和虚频本征模（来自 Dimer 日志或频率计算）。
+#
+# 注意：PaiNN Delta 模型基于近平衡构型训练，IRC 路径上的中间体可能超出
+# 训练分布，能量/力修正可能不可靠。建议先用 USE_PAINN=False 进行 IRC 追踪。
+# ==============================================================================
+
+# 输入过渡态结构文件（默认从工作流 handoff 获取；单独运行时需显式指定）
+IRC_INPUT_STRUCTURE = None
+
+# 本征模来源：
+#   'auto'      — 优先使用 dimer 本征模日志，其次使用 freq Hessian 缓存
+#   'dimer'     — 仅使用 dimer 本征模日志（需提供 IRC_EIGENMODE_FILE）
+#   'frequency' — 仅使用频率计算的 Hessian（需提供 IRC_FREQ_CACHE_DIR）
+IRC_EIGENMODE_SOURCE = 'auto'
+
+# Dimer 本征模日志文件路径（IRC_EIGENMODE_SOURCE='dimer' 或 'auto' 时使用）
+# 在工作流模式下由 workflow 自动从 ts 阶段结果中提取；单独运行时需手动指定
+IRC_EIGENMODE_FILE = None
+
+# 频率计算缓存目录（IRC_EIGENMODE_SOURCE='frequency' 或 'auto' 时使用）
+# 通常为 run_freq.py 输出目录；工作流模式下自动从 freq 阶段结果提取
+IRC_FREQ_CACHE_DIR = None
+
+# SCC 精度（IRC 需要高精度力，建议使用 TIGHT）
+IRC_SCC_TOLERANCE = SCC_TOLERANCE_TIGHT
+
+# 每步质量加权位移大小（Å·amu^0.5）
+IRC_STEP_SIZE = 0.02
+
+# 每个方向的最大步数
+IRC_MAX_STEPS = 500
+
+# 力收敛阈值（eV/Å，RMS 力 < 此值时视为到达极小点）
+IRC_FORCE_CONVERGENCE = 0.05
+
+# 能量变化收敛阈值（eV，连续两步 |ΔE| < 此值时额外终止）
+IRC_ENERGY_CONVERGENCE = 1e-4
+
+# 初始沿本征模方向的偏移距离（Å），用于离开鞍点奇点
+IRC_INITIAL_DISPLACEMENT = 0.05
+
+# 输出到终端的间隔（步数，每方向）
+IRC_TERMINAL_INTERVAL = 5
+
+# 是否输出详细信息（True 时附加势能输出）
+IRC_VERBOSE = False
+
+# 正向终点结构文件名（产物侧，workflow handoff 使用此文件）
+IRC_FORWARD_STRUCTURE = 'irc_forward.xyz'
+
+# 反向终点结构文件名（反应物侧）
+IRC_REVERSE_STRUCTURE = 'irc_reverse.xyz'
+
+# 完整 IRC 路径轨迹文件名（反向路径 + TS + 正向路径）
+IRC_PATH_TRAJECTORY = 'irc_path.traj'
+
+# IRC 能量数据文件名（CSV：step, direction, energy_eV, rms_force, reaction_coordinate）
+IRC_ENERGIES_FILE = 'irc_energies.csv'
+
+# IRC 日志文件名
+IRC_LOG_FILE = 'irc_info.log'
 
 # ==============================================================================
 # 通用分析参数

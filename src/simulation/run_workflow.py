@@ -26,23 +26,29 @@ from analysis.analyze import analyze_npt, analyze_nve, analyze_nvt
 from simulation.calculators import checkpoint_basename, create_output_dir, setup_environment
 from simulation.settings import describe_exception, initialize_settings_snapshot, load_settings_snapshot, update_settings_snapshot
 from simulation.run_minimize import run_minimize_stage
+from simulation.run_ts import run_ts_stage
 from simulation.run_freq import run_freq_stage
+from simulation.run_irc import run_irc_stage
 from simulation.run_npt import run_npt_stage
 from simulation.run_nve import run_nve_stage
 from simulation.run_nvt import run_nvt_stage
 
-_STAGE_ORDER = ['minimize', 'freq', 'nve', 'nvt', 'npt']
+_STAGE_ORDER = ['minimize', 'ts', 'freq', 'irc', 'nve', 'nvt', 'npt']
 _STATUS_FILE_NAME = 'workflow_status.json'
 _STAGE_RUNNERS = {
     'minimize': run_minimize_stage,
+    'ts': run_ts_stage,
     'freq': run_freq_stage,
+    'irc': run_irc_stage,
     'nve': run_nve_stage,
     'nvt': run_nvt_stage,
     'npt': run_npt_stage,
 }
 _STAGE_DEFAULT_INPUTS = {
     'minimize': lambda: config.MINIMIZE_INPUT_STRUCTURE,
+    'ts': lambda: config.TS_INPUT_STRUCTURE,
     'freq': lambda: config.FREQ_INPUT_STRUCTURE,
+    'irc': lambda: config.IRC_INPUT_STRUCTURE,
     'nve': lambda: config.NVE_INPUT_STRUCTURE,
     'nvt': lambda: config.NVT_INPUT_STRUCTURE,
     'npt': lambda: config.NPT_INPUT_STRUCTURE,
@@ -167,7 +173,7 @@ def _workflow_snapshot_outputs(status_path, status):
 
 
 def _run_stage_analysis(stage, stage_result):
-    if stage in ('minimize', 'freq'):
+    if stage in ('minimize', 'ts', 'freq', 'irc'):
         return None
 
     log_file = stage_result.get('log_file')
@@ -188,6 +194,28 @@ def _run_stage_analysis(stage, stage_result):
 
 
 def _evaluate_gate(stage, stage_result, analysis_result):
+    if stage == 'ts':
+        curvature = stage_result.get('curvature', 0.0)
+        converged = bool(stage_result.get('converged', False))
+        structure_file = stage_result.get('structure_file')
+        structure_exists = bool(structure_file) and os.path.isfile(structure_file)
+        require_negative = config.WORKFLOW_TS_REQUIRE_NEGATIVE_CURVATURE
+        passed = converged and structure_exists and (curvature < 0 if require_negative else True)
+        if not converged:
+            reason = f'TS 搜索未收敛（达到最大步数），曲率 = {curvature:.6f}'
+        elif not structure_exists:
+            reason = '未找到 TS 输出结构文件。'
+        elif require_negative and curvature >= 0:
+            reason = f'曲率 {curvature:.6f} >= 0，非一阶鞍点（可能收敛到极小或肩点）'
+        else:
+            reason = f'TS 收敛，曲率 = {curvature:.6f}（一阶鞍点）'
+        return {
+            'passed': passed,
+            'criterion': f'收敛 + 输出结构存在{" + 曲率 < 0" if require_negative else ""}',
+            'observed': {'curvature': curvature, 'converged': converged},
+            'reason': reason,
+        }
+
     if stage == 'freq':
         n_imag = stage_result.get('n_imaginary_modes', 0)
         max_imag = config.WORKFLOW_FREQ_MAX_IMAGINARY_MODES
@@ -201,6 +229,39 @@ def _evaluate_gate(stage, stage_result, analysis_result):
                 if passed else
                 f'虚频数 {n_imag} > {max_imag}，结构可能未充分优化或为过渡态'
             ),
+        }
+
+    if stage == 'irc':
+        fwd_conv = bool(stage_result.get('forward_converged', False))
+        rev_conv = bool(stage_result.get('reverse_converged', False))
+        require_both = config.WORKFLOW_IRC_REQUIRE_BOTH_DIRECTIONS
+        structure_file = stage_result.get('structure_file')
+        structure_exists = bool(structure_file) and os.path.isfile(structure_file)
+
+        if require_both:
+            passed = fwd_conv and rev_conv and structure_exists
+        else:
+            passed = (fwd_conv or rev_conv) and structure_exists
+
+        directions_desc = '双向均收敛' if (fwd_conv and rev_conv) else (
+            '正向已收敛' if fwd_conv else ('反向已收敛' if rev_conv else '双向均未收敛')
+        )
+        if not structure_exists:
+            reason = '未找到 IRC 正向终点结构文件。'
+        elif require_both and not (fwd_conv and rev_conv):
+            reason = f'IRC 追踪未完全收敛（{directions_desc}），要求双向均收敛。'
+        else:
+            fwd_barrier = stage_result.get('energy_barrier_forward_eV', float('nan'))
+            rev_barrier = stage_result.get('energy_barrier_reverse_eV', float('nan'))
+            reason = (
+                f'IRC 完成（{directions_desc}），'
+                f'正向能垒 {fwd_barrier:.4f} eV，反向能垒 {rev_barrier:.4f} eV'
+            )
+        return {
+            'passed': passed,
+            'criterion': f'结构存在 + {"双向均收敛" if require_both else "至少一向收敛"}',
+            'observed': {'forward_converged': fwd_conv, 'reverse_converged': rev_conv},
+            'reason': reason,
         }
 
     if stage == 'minimize':
@@ -286,7 +347,7 @@ def _completed_checkpoint(stage_info):
 
 
 def _resolve_stage_start(stage, checkpoint_file, resume_enabled, previous_stage, previous_structure, previous_checkpoint):
-    if stage in ('minimize', 'freq'):
+    if stage in ('minimize', 'ts', 'freq', 'irc'):
         return {'restart_from': None, 'handoff_from': None, 'start_mode': 'fresh'}
 
     restart_from = checkpoint_file if resume_enabled and os.path.isfile(checkpoint_file) else None
@@ -304,7 +365,7 @@ def _resolve_stage_start(stage, checkpoint_file, resume_enabled, previous_stage,
 
 
 def _run_stage(stage, input_file, stage_dir, checkpoint_file, restart_from, handoff_from, environment):
-    if stage in ('minimize', 'freq'):
+    if stage in ('minimize', 'ts', 'freq', 'irc'):
         return _STAGE_RUNNERS[stage](
             input_file=input_file,
             output_dir=stage_dir,
@@ -440,6 +501,24 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
         os.makedirs(stage_dir, exist_ok=True)
         checkpoint_file = _default_checkpoint_for(stage_dir)
         input_file = _stage_input(stage, previous_structure)
+
+        # IRC 阶段：自动从已完成的 ts 阶段结果中提取本征模文件
+        if stage == 'irc' and 'ts' in status['stages']:
+            ts_info = status['stages']['ts']
+            ts_result = ts_info.get('result') or {}
+            ts_eigenmode = ts_result.get('eigenmode_log_file')
+            if ts_eigenmode and os.path.isfile(ts_eigenmode) and not config.IRC_EIGENMODE_FILE:
+                config.IRC_EIGENMODE_FILE = ts_eigenmode
+                print(f'  IRC 本征模：自动使用 ts 阶段输出 <- {ts_eigenmode}')
+            ts_freq_cache = ts_result.get('output_dir')
+            if ts_freq_cache and not config.IRC_FREQ_CACHE_DIR:
+                # 尝试从 freq 阶段获取缓存目录
+                if 'freq' in status['stages']:
+                    freq_result = (status['stages']['freq'].get('result') or {})
+                    freq_output_dir = freq_result.get('output_dir')
+                    if freq_output_dir and os.path.isdir(freq_output_dir):
+                        config.IRC_FREQ_CACHE_DIR = freq_output_dir
+
         stage_start = _resolve_stage_start(
             stage=stage,
             checkpoint_file=checkpoint_file,

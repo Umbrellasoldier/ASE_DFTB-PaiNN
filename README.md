@@ -19,6 +19,8 @@
   - [4.6 退火模拟](#46-退火模拟simulationrun_annealpy)
   - [4.7 断点续算](#47-断点续算checkpoint--restart)
   - [4.8 频率计算](#48-频率计算simulationrun_freqpy)
+  - [4.9 过渡态搜索](#49-过渡态搜索simulationrun_tspy)
+  - [4.10 内禀反应坐标](#410-内禀反应坐标simulationrun_ircpy)
 - [5. 后处理分析](#5-后处理分析)
   - [5.1 能量 / 温度 / 压强统计](#51-能量--温度--压强统计analysisanalyzepy)
   - [5.2 径向分布函数](#52-径向分布函数analysisrdfpy)
@@ -201,9 +203,13 @@ output/YYYYMMDD_HHMMSS_<task>/
 可选：
    python simulation/run_anneal.py    退火/构象搜索
    python simulation/run_freq.py      频率计算（优化后验证 / 热力学量）
+   python simulation/run_ts.py        过渡态搜索（Dimer 方法，单端 TS）
+   python simulation/run_irc.py       IRC 追踪（从 TS 追踪最小能量路径）
    python simulation/run_npt.py       体积弛豫（需应力训练模型）
-   或将 'freq' / 'npt' 加入 WORKFLOW_STAGES 交给统一工作流执行
+   或将 'freq' / 'ts' / 'irc' / 'npt' 加入 WORKFLOW_STAGES 交给统一工作流执行
    含频率验证：WORKFLOW_STAGES = ['minimize', 'freq', 'nve', 'nvt']
+   过渡态工作流：WORKFLOW_STAGES = ['ts', 'freq']
+   完整反应路径工作流：WORKFLOW_STAGES = ['ts', 'freq', 'irc']
 ```
 
 ---
@@ -226,6 +232,8 @@ output/YYYYMMDD_HHMMSS_<task>/
 | NPT 参数 | NPT 输入、目标温压、弛豫参数、输出与 SCC |
 | 退火模拟参数 | 退火输入、温度程序、Langevin 参数、输出与 SCC |
 | 频率计算参数 | 输入结构、SCC精度、位移步长、热力学开关、输出 |
+| 过渡态搜索参数 | TS 输入、Dimer 方法参数、力阈值、本征模日志 |
+| IRC 参数 | TS 输入、本征模来源、步长、收敛阈值、双向输出 |
 | 通用分析参数 | 跳帧数、移动平均窗口、输出 DPI |
 | 专项分析参数 | RDF/MSD/VDOS/氢键/多肽专项分析 |
 
@@ -422,6 +430,105 @@ WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 0   # 要求真极小；> 0 宽松
 
 ---
 
+### 4.9 过渡态搜索（`simulation/run_ts.py`）
+
+使用 ASE Dimer 方法（`ase.mep.dimer`）搜索势能面上的一阶鞍点（过渡态）：
+
+- **输入结构**：接近过渡态的猜测构型（不需要产物端点）
+- **Dimer 方法**：维护一对原子像，不断旋转使其对齐最低曲率方向，沿该方向上坡行走、其余方向下坡
+- **收敛标准**：最大力分量 < `TS_FORCE_CONVERGENCE` **且** 最终曲率 < 0（一阶鞍点）
+- **验证**：搜索后接 `run_freq.py`，预期恰好 1 个虚频
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `TS_FORCE_CONVERGENCE` | `0.05` eV/Å | 力收敛阈值 |
+| `TS_MAX_STEPS` | `500` | 最大步数 |
+| `TS_SCC_TOLERANCE` | `1e-8` | TIGHT 精度 |
+| `TS_DIMER_SEPARATION` | `0.0001` Å | 半 Dimer 距离 |
+| `TS_DIMER_INITIAL_EIGENMODE_METHOD` | `'gauss'` | 初始本征模（随机高斯） |
+| `TS_DIMER_RANDOM_SEED` | `None` | 随机种子（设整数可复现） |
+
+```bash
+python simulation/run_ts.py --input-file output/.../ts_guess.xyz
+```
+
+**PaiNN 警告**：PaiNN 模型基于近平衡构型训练，在 TS 几何处的 delta 修正可能不可靠。建议先用 `USE_PAINN=False` 完成搜索。
+
+**工作流集成**：
+
+```python
+# config/config.py
+WORKFLOW_STAGES = ['ts', 'freq']          # TS 搜索 + 频率验证
+TS_INPUT_STRUCTURE = '/path/to/ts_guess.xyz'
+WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 1     # 过渡态预期恰好 1 个虚频
+WORKFLOW_TS_REQUIRE_NEGATIVE_CURVATURE = True  # 要求曲率 < 0
+```
+
+---
+
+### 4.10 内禀反应坐标（`simulation/run_irc.py`）
+
+使用**质量加权最速下降法（MW-SD）**从过渡态双向追踪最小能量路径（MEP）：
+
+- **输入**：收敛的 TS 结构 + 虚频本征模方向
+- **算法**：在质量加权坐标 $q_i = \sqrt{m_i}\, x_i$ 中，每步沿负梯度方向前进固定步长 `IRC_STEP_SIZE`
+- **双向追踪**：正向（+本征模）→ 产物侧；反向（-本征模）→ 反应物侧
+- **收敛条件**：RMS 力 < `IRC_FORCE_CONVERGENCE` 或相邻步能量变化 < `IRC_ENERGY_CONVERGENCE`
+
+#### 本征模来源（`IRC_EIGENMODE_SOURCE`）
+
+| 值 | 来源 |
+|----|------|
+| `'auto'`（默认）| 优先 Dimer 本征模日志，其次 freq Hessian 缓存 |
+| `'dimer'` | 仅读取 `IRC_EIGENMODE_FILE`（Dimer 本征模日志） |
+| `'frequency'` | 仅从 `IRC_FREQ_CACHE_DIR`（ASE Vib 缓存）重建 Hessian |
+
+在工作流模式下，若前序阶段包含 `ts`，IRC 自动继承其 `dimer_eigenmode.log` 文件，无需手动配置。
+
+#### 关键参数
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `IRC_STEP_SIZE` | `0.1` Å·amu^0.5 | 质量加权坐标步长 |
+| `IRC_MAX_STEPS` | `100` | 每方向最大步数 |
+| `IRC_FORCE_CONVERGENCE` | `0.05` eV/Å | RMS 力收敛阈值 |
+| `IRC_INITIAL_DISPLACEMENT` | `0.05` Å | 初始沿本征模偏移（离开鞍点） |
+| `IRC_SCC_TOLERANCE` | `1e-8` | TIGHT 精度 |
+
+#### 输出文件
+
+| 文件 | 说明 |
+|------|------|
+| `irc_forward.xyz` | 正向终点（产物侧）— 参与工作流 handoff |
+| `irc_reverse.xyz` | 反向终点（反应物侧） |
+| `irc_path.traj` | 完整路径轨迹（反向 + TS + 正向） |
+| `irc_energies.csv` | step, direction, energy_eV, rms_force, reaction_coordinate |
+| `irc_info.log` | 追踪日志（每步 RMS 力和反应坐标） |
+
+```bash
+# 独立运行（需 TS 结构和本征模文件）
+python simulation/run_irc.py \
+    --input-file output/.../ts_structure.xyz \
+    --eigenmode-file output/.../dimer_eigenmode.log
+
+# IRC 能量曲线可视化
+python analysis/irc.py output/.../irc_energies.csv
+```
+
+**PaiNN 警告**：IRC 路径经过远离平衡构型的中间体，PaiNN delta 修正可能不可靠。建议先用 `USE_PAINN=False` 追踪路径。
+
+**工作流集成**：
+
+```python
+# config/config.py
+WORKFLOW_STAGES = ['ts', 'freq', 'irc']   # TS → 频率验证 → IRC
+TS_INPUT_STRUCTURE = '/path/to/ts_guess.xyz'
+WORKFLOW_FREQ_MAX_IMAGINARY_MODES = 1     # TS 预期 1 个虚频
+WORKFLOW_IRC_REQUIRE_BOTH_DIRECTIONS = True  # 要求正反向均收敛
+```
+
+---
+
 ### 4.7 断点续算（Checkpoint / Restart）
 
 所有 MD 脚本均支持自动保存和恢复：
@@ -597,6 +704,22 @@ python analysis/freq.py <frequencies.csv> [--broadening 10] [--freq-max 4000]
 
 ---
 
+### 5.11 IRC 能量曲线（`analysis/irc.py`）
+
+```bash
+python analysis/irc.py <irc_energies.csv> [--output-dir DIR]
+```
+
+读取 `run_irc.py` 输出的 `irc_energies.csv`，绘制 IRC 能量曲线：
+
+- X 轴：反应坐标 s（Å·amu^0.5）；Y 轴：相对能量 ΔE（同时显示 eV 和 kcal/mol）
+- 标注 TS 点（五角星）、正向/反向能垒数值
+- 蓝色：反应物方向（reverse）；橙色：产物方向（forward）
+
+输出：`irc_energy_profile.png`
+
+---
+
 ## 6. 已验证实验记录
 
 以下记录基于液态水体系（192 原子，64 个 H₂O，12.33 Å 周期性立方盒）的参数扫描结果，供调参参考。
@@ -692,6 +815,8 @@ ase_painn/
 │   │   ├── run_npt.py
 │   │   ├── run_anneal.py
 │   │   ├── run_freq.py              ← 频率/Hessian 计算
+│   │   ├── run_ts.py               ← 过渡态搜索（Dimer 方法）
+│   │   ├── run_irc.py              ← IRC 追踪（质量加权最速下降法）
 │   │   └── run_workflow.py
 │   └── analysis/
 │       ├── analyze.py
@@ -704,7 +829,8 @@ ase_painn/
 │       ├── dihedrals.py
 │       ├── rg.py
 │       ├── secondary_structure.py
-│       └── freq.py                  ← 振动频率谱可视化
+│       ├── freq.py                  ← 振动频率谱可视化
+│       └── irc.py                   ← IRC 能量曲线可视化
 ├── output/                            # 运行输出（自动创建，按时间戳隔离）
 ├── structure/                         # 输入结构文件
 ├── test_minimize/                     # 历史实验（参考）

@@ -11,6 +11,14 @@ def test_validate_stages_accepts_valid_order_and_rejects_invalid():
     assert workflow._validate_stages(['minimize', 'nve', 'nvt']) == ['minimize', 'nve', 'nvt']
     assert workflow._validate_stages(['minimize', 'freq', 'nve', 'nvt']) == ['minimize', 'freq', 'nve', 'nvt']
     assert workflow._validate_stages(['minimize', 'freq']) == ['minimize', 'freq']
+    assert workflow._validate_stages(['minimize', 'ts', 'freq']) == ['minimize', 'ts', 'freq']
+    assert workflow._validate_stages(['ts', 'freq']) == ['ts', 'freq']
+    assert workflow._validate_stages(['ts', 'freq', 'irc']) == ['ts', 'freq', 'irc']
+    assert workflow._validate_stages(['minimize', 'ts', 'freq', 'irc', 'nve', 'nvt']) == [
+        'minimize', 'ts', 'freq', 'irc', 'nve', 'nvt'
+    ]
+    with pytest.raises(ValueError, match='必须遵循顺序'):
+        workflow._validate_stages(['freq', 'ts'])
 
     with pytest.raises(ValueError, match='不能为空'):
         workflow._validate_stages([])
@@ -121,12 +129,38 @@ def test_resolve_stage_start_covers_fresh_restart_and_handoff(tmp_path):
         'handoff_from': None,
         'start_mode': 'fresh',
     }
+    # ts 始终 fresh
+    assert workflow._resolve_stage_start(
+        stage='ts',
+        checkpoint_file=str(current_checkpoint),
+        resume_enabled=True,
+        previous_stage='minimize',
+        previous_structure=str(structure_file),
+        previous_checkpoint=str(upstream_checkpoint),
+    ) == {
+        'restart_from': None,
+        'handoff_from': None,
+        'start_mode': 'fresh',
+    }
     # freq 不论 resume 开关和 checkpoint 是否存在，始终 fresh
     assert workflow._resolve_stage_start(
         stage='freq',
         checkpoint_file=str(current_checkpoint),
         resume_enabled=True,
         previous_stage='minimize',
+        previous_structure=str(structure_file),
+        previous_checkpoint=str(upstream_checkpoint),
+    ) == {
+        'restart_from': None,
+        'handoff_from': None,
+        'start_mode': 'fresh',
+    }
+    # irc 始终 fresh
+    assert workflow._resolve_stage_start(
+        stage='irc',
+        checkpoint_file=str(current_checkpoint),
+        resume_enabled=True,
+        previous_stage='freq',
         previous_structure=str(structure_file),
         previous_checkpoint=str(upstream_checkpoint),
     ) == {
@@ -173,6 +207,15 @@ def test_evaluate_gate_for_all_stage_types(tmp_path, monkeypatch):
         {'temp_mean': 300.0, 'pressure_mean': 1.0, 'temp_deviation_ratio': 0.06, 'pressure_deviation_ratio': 0.08},
     )['passed'] is False
 
+    # ts 门控
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_TS_REQUIRE_NEGATIVE_CURVATURE', True)
+    assert workflow._evaluate_gate('ts', {'converged': True, 'curvature': -0.5, 'structure_file': str(structure)}, None)['passed'] is True
+    assert workflow._evaluate_gate('ts', {'converged': True, 'curvature': 0.5, 'structure_file': str(structure)}, None)['passed'] is False
+    assert workflow._evaluate_gate('ts', {'converged': False, 'curvature': -0.5, 'structure_file': str(structure)}, None)['passed'] is False
+
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_TS_REQUIRE_NEGATIVE_CURVATURE', False)
+    assert workflow._evaluate_gate('ts', {'converged': True, 'curvature': 0.5, 'structure_file': str(structure)}, None)['passed'] is True
+
     # freq 门控
     monkeypatch.setattr(workflow.config, 'WORKFLOW_FREQ_MAX_IMAGINARY_MODES', 0)
     assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 0, 'success': True}, None)['passed'] is True
@@ -181,6 +224,36 @@ def test_evaluate_gate_for_all_stage_types(tmp_path, monkeypatch):
     monkeypatch.setattr(workflow.config, 'WORKFLOW_FREQ_MAX_IMAGINARY_MODES', 3)
     assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 2, 'success': True}, None)['passed'] is True
     assert workflow._evaluate_gate('freq', {'n_imaginary_modes': 4, 'success': True}, None)['passed'] is False
+
+    # irc 门控
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_IRC_REQUIRE_BOTH_DIRECTIONS', True)
+    assert workflow._evaluate_gate(
+        'irc',
+        {'forward_converged': True, 'reverse_converged': True,
+         'structure_file': str(structure),
+         'energy_barrier_forward_eV': 0.5, 'energy_barrier_reverse_eV': 0.3},
+        None,
+    )['passed'] is True
+    assert workflow._evaluate_gate(
+        'irc',
+        {'forward_converged': True, 'reverse_converged': False,
+         'structure_file': str(structure)},
+        None,
+    )['passed'] is False
+    assert workflow._evaluate_gate(
+        'irc',
+        {'forward_converged': True, 'reverse_converged': True,
+         'structure_file': str(tmp_path / 'absent.xyz')},
+        None,
+    )['passed'] is False
+
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_IRC_REQUIRE_BOTH_DIRECTIONS', False)
+    assert workflow._evaluate_gate(
+        'irc',
+        {'forward_converged': True, 'reverse_converged': False,
+         'structure_file': str(structure)},
+        None,
+    )['passed'] is True
 
 
 def test_run_stage_analysis_dispatch(monkeypatch, tmp_path):
@@ -193,7 +266,9 @@ def test_run_stage_analysis_dispatch(monkeypatch, tmp_path):
 
     stage_result = {'log_file': 'stage.log', 'output_dir': str(tmp_path)}
     assert workflow._run_stage_analysis('minimize', stage_result) is None
+    assert workflow._run_stage_analysis('ts', {'stage': 'ts', 'output_dir': str(tmp_path)}) is None
     assert workflow._run_stage_analysis('freq', {'stage': 'freq', 'csv_file': 'freq.csv', 'output_dir': str(tmp_path)}) is None
+    assert workflow._run_stage_analysis('irc', {'stage': 'irc', 'energies_file': 'irc_energies.csv', 'output_dir': str(tmp_path)}) is None
     assert workflow._run_stage_analysis('nve', stage_result) == {'stage': 'nve'}
     assert workflow._run_stage_analysis('nvt', stage_result) == {'stage': 'nvt'}
     assert workflow._run_stage_analysis('npt', stage_result) == {'stage': 'npt'}

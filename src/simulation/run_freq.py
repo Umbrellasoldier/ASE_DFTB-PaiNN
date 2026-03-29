@@ -217,7 +217,8 @@ def run_freq_stage(input_file=None, output_dir=None, show_guidance=True, environ
 
             freqs_complex = vib.get_frequencies()
             freqs_signed = _frequencies_to_signed_cm1(freqs_complex)
-            n_imaginary = int(np.sum(freqs_signed < -1.0))
+            imag_threshold = config.FREQ_IMAGINARY_THRESHOLD_CM1
+            n_imaginary = int(np.sum(freqs_signed < -imag_threshold))
 
             vib.summary(log=log_file)
             vib.summary()
@@ -225,7 +226,7 @@ def run_freq_stage(input_file=None, output_dir=None, show_guidance=True, environ
         data = np.column_stack([
             np.arange(len(freqs_signed)),
             freqs_signed,
-            (freqs_signed < -1.0).astype(int),
+            (freqs_signed < -imag_threshold).astype(int),
         ])
         np.savetxt(
             csv_file, data,
@@ -271,11 +272,11 @@ def run_freq_stage(input_file=None, output_dir=None, show_guidance=True, environ
 
     print('\n' + '=' * 60)
     print(f'频率计算完成！耗时：{elapsed:.1f} 秒')
-    print(f'  总模式数：{n_dof}，虚频数：{n_imaginary}')
+    print(f'  总模式数：{n_dof}，虚频数：{n_imaginary}（阈值 |freq| > {config.FREQ_IMAGINARY_THRESHOLD_CM1:.0f} cm⁻¹）')
     if n_imaginary > 6:
         print('  警告：虚频数 > 6，结构可能未充分优化或为过渡态！')
     elif n_imaginary > 0:
-        print(f'  注意：{n_imaginary} 个虚频（≤ 6 个通常为平动/转动数值噪声）。')
+        print(f'  注意：{n_imaginary} 个虚频（绝对值 > {config.FREQ_IMAGINARY_THRESHOLD_CM1:.0f} cm⁻¹，已过滤数值噪声）。')
     print(f'结果已保存至：{output_dir}')
     if show_guidance:
         print(f'下一步：python analysis/freq.py {csv_file}')
