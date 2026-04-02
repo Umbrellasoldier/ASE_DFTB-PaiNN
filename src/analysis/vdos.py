@@ -21,6 +21,18 @@ import argparse
 import os
 import sys
 
+try:
+    from tqdm import tqdm as _tqdm
+    HAS_TQDM = True
+except ImportError:
+    HAS_TQDM = False
+
+try:
+    import pandas as _pd
+    HAS_PANDAS = True
+except ImportError:
+    HAS_PANDAS = False
+
 _ana_dir = os.path.dirname(os.path.abspath(__file__))
 _src_dir = os.path.dirname(_ana_dir)
 sys.path.insert(0, _src_dir)
@@ -30,7 +42,7 @@ from simulation.calculators import create_output_dir
 
 def compute_vacf(atoms_list, max_lag):
     """
-    计算所有原子的归一化 VACF（对起始帧和原子取平均）。
+    计算所有原子的归一化 VACF（FFT 自相关算法，O(N log N)）。
 
     参数：
         atoms_list : ASE Atoms 对象列表（各帧已含速度）
@@ -42,21 +54,24 @@ def compute_vacf(atoms_list, max_lag):
     import numpy as np
 
     n_frames = len(atoms_list)
-    n_atoms  = len(atoms_list[0])
     # 提取速度矩阵 (n_frames, n_atoms, 3)
     vels = np.array([a.get_velocities() for a in atoms_list])
 
     max_lag = min(max_lag, n_frames - 1)
-    vacf = np.zeros(max_lag)
 
-    # v(0)·v(0) 作归一化分母（对所有帧平均）
-    c0 = np.mean(np.sum(vels ** 2, axis=(1, 2)))
+    # 零填充确保线性（非循环）自相关
+    n_fft  = 2 * n_frames
+    v_flat = vels.reshape(n_frames, -1)                          # (n_frames, n_atoms*3)
+    V_fft  = np.fft.rfft(v_flat, n=n_fft, axis=0)              # (n_fft//2+1, n_atoms*3)
+    power  = np.sum(np.abs(V_fft) ** 2, axis=1)                # (n_fft//2+1,)
+    # acf_raw[m] = Σ_{t=0}^{N-m-1} Σ_{i,d} v_{id}(t)·v_{id}(t+m)
+    acf_raw = np.fft.irfft(power, n=n_fft)[:n_frames]          # (n_frames,)
 
-    for lag in range(max_lag):
-        c_lag = np.mean(np.sum(vels[:n_frames - lag] * vels[lag:], axis=(1, 2)))
-        vacf[lag] = c_lag / c0
-
-    return vacf
+    # 每个滞后的均值（与原循环中 np.mean(...) 等价）
+    n_valid = n_frames - np.arange(max_lag)
+    c_lags  = acf_raw[:max_lag] / n_valid
+    c0      = c_lags[0]
+    return c_lags / c0
 
 
 def main():
@@ -105,8 +120,11 @@ def main():
     t_fs = np.arange(n_lag) * timestep
 
     # 保存 VACF CSV
-    np.savetxt('vacf.csv', np.column_stack([t_fs, vacf]),
-               header='time(fs),VACF', delimiter=',', comments='')
+    if HAS_PANDAS:
+        _pd.DataFrame({'time_fs': t_fs, 'VACF': vacf}).to_csv('vacf.csv', index=False)
+    else:
+        np.savetxt('vacf.csv', np.column_stack([t_fs, vacf]),
+                   header='time(fs),VACF', delimiter=',', comments='')
     print("已保存：vacf.csv")
 
     # 绘制 VACF
@@ -136,8 +154,15 @@ def main():
     vdos = vdos_raw / np.max(vdos_raw) if np.max(vdos_raw) > 0 else vdos_raw
 
     # 保存 VDOS CSV
-    np.savetxt('vdos.csv', np.column_stack([freq_THz, freq_cm1, vdos]),
-               header='freq(THz),freq(cm-1),VDOS', delimiter=',', comments='')
+    if HAS_PANDAS:
+        _pd.DataFrame({
+            'freq_THz': freq_THz,
+            'freq_cm1': freq_cm1,
+            'VDOS': vdos,
+        }).to_csv('vdos.csv', index=False)
+    else:
+        np.savetxt('vdos.csv', np.column_stack([freq_THz, freq_cm1, vdos]),
+                   header='freq(THz),freq(cm-1),VDOS', delimiter=',', comments='')
     print("已保存：vdos.csv")
 
     # 绘制 VDOS（双轴：THz 主轴，cm⁻¹ 次轴）

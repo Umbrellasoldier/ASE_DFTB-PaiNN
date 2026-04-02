@@ -317,7 +317,11 @@ def run_npt_stage(
 def _build_arg_parser():
     parser = argparse.ArgumentParser(description='NPT 等温等压 MD 入口（实验性）')
     parser.add_argument('--input-file', default=None, help='输入结构文件；默认读取 config.NPT_INPUT_STRUCTURE')
-    parser.add_argument('--output-dir', default=None, help='输出目录；默认自动创建时间戳目录')
+    parser.add_argument(
+        '--output-dir',
+        default=None,
+        help='输出目录；默认自动创建 output/YYYYMMDD/YYYYMMDD_HHMMSS_npt/',
+    )
     parser.add_argument('--restart-from', default=None, help='同一 NPT 阶段的 checkpoint 续跑文件')
     parser.add_argument('--handoff-from', default=None, help='上游阶段 checkpoint；恢复状态但当前 NPT 从 0 步开始')
     parser.add_argument('--checkpoint-file', default=None, help='当前阶段 checkpoint 输出文件名或路径')

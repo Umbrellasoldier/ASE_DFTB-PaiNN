@@ -19,24 +19,84 @@ sys.path.insert(0, _src_dir)
 import config
 from simulation.calculators import create_output_dir
 
+try:
+    import MDAnalysis as _mda
+    from MDAnalysis.coordinates.memory import MemoryReader as _MemReader
+    from MDAnalysis.analysis.rdf import InterRDF as _InterRDF
+    HAS_MDA = True
+except ImportError:
+    HAS_MDA = False
 
-def compute_rdf(traj_file, skip, cutoff, nbins, pairs):
-    """使用 ASE Analysis 计算各对 RDF。"""
-    from ase.io import read
+
+def _build_mda_universe(atoms_list):
+    """从 ASE 轨迹列表构建 MDAnalysis Universe（via MemoryReader）。"""
+    import numpy as np
+
+    n_atoms = len(atoms_list[0])
+    symbols = atoms_list[0].get_chemical_symbols()
+    positions = np.array([a.get_positions() for a in atoms_list], dtype=np.float32)
+
+    u = _mda.Universe.empty(n_atoms, trajectory=True)
+    u.add_TopologyAttr('name', symbols)
+    u.add_TopologyAttr('element', symbols)
+    u.load_new(positions, format=_MemReader)
+
+    # 设置周期性边界（如有）
+    if atoms_list[0].get_pbc().any():
+        for ts, atoms in zip(u.trajectory, atoms_list):
+            ts.dimensions = atoms.get_cell_lengths_and_angles()
+
+    return u
+
+
+def _compute_rdf_mda(atoms_list, cutoff, nbins, pairs):
+    """使用 MDAnalysis InterRDF 计算各对 RDF（C 扩展，10–50x 快于 ASE）。"""
+    import numpy as np
+
+    u = _build_mda_universe(atoms_list)
+    results = {}
+    for elem1, elem2 in pairs:
+        print(f"  计算 {elem1}-{elem2} RDF（MDAnalysis）...")
+        sel1 = u.select_atoms(f'element {elem1}')
+        sel2 = u.select_atoms(f'element {elem2}')
+        rdf_obj = _InterRDF(sel1, sel2, range=(0.0, cutoff), nbins=nbins)
+        rdf_obj.run()
+        # 兼容 MDAnalysis 新旧 API（2.x 用 results 命名空间）
+        try:
+            distances = rdf_obj.results.bins
+            rdf_vals = rdf_obj.results.rdf
+        except AttributeError:
+            distances = rdf_obj.bins
+            rdf_vals = rdf_obj.rdf
+        results[f"{elem1}{elem2}"] = (np.asarray(distances), np.asarray(rdf_vals))
+    return results
+
+
+def _compute_rdf_ase(atoms_list, cutoff, nbins, pairs):
+    """使用 ASE Analysis 计算各对 RDF（fallback）。"""
     from ase.geometry.analysis import Analysis
     import numpy as np
+
+    ana = Analysis(atoms_list)
+    results = {}
+    for elem1, elem2 in pairs:
+        print(f"  计算 {elem1}-{elem2} RDF（ASE）...")
+        rdf, distances = ana.get_rdf(cutoff, nbins, elements=(elem1, elem2), return_dists=True)
+        results[f"{elem1}{elem2}"] = (distances, rdf)
+    return results
+
+
+def compute_rdf(traj_file, skip, cutoff, nbins, pairs):
+    """计算各对 RDF，优先使用 MDAnalysis（快速），fallback 到 ASE。"""
+    from ase.io import read
 
     print(f"读取轨迹：{traj_file}")
     atoms_list = read(traj_file, index=f'{skip}:')
     print(f"已加载 {len(atoms_list)} 帧（跳过前 {skip} 帧）")
 
-    ana = Analysis(atoms_list)
-    results = {}
-    for elem1, elem2 in pairs:
-        print(f"  计算 {elem1}-{elem2} RDF...")
-        rdf, distances = ana.get_rdf(cutoff, nbins, elements=(elem1, elem2), return_dists=True)
-        results[f"{elem1}{elem2}"] = (distances, rdf)
-    return results
+    if HAS_MDA:
+        return _compute_rdf_mda(atoms_list, cutoff, nbins, pairs)
+    return _compute_rdf_ase(atoms_list, cutoff, nbins, pairs)
 
 
 def main():

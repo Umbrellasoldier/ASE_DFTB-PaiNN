@@ -50,6 +50,45 @@ def test_parse_log_helpers(fixtures_dir):
     assert npt[4][-1] == 10.12
 
 
+def test_parse_log_helpers_support_default_non_verbose_logs(tmp_path):
+    nve_log = tmp_path / 'default_nve.log'
+    nve_log.write_text(
+        'Step:      0 | Time: 10:00:00 | N: 3 | V: 10.000 Å³ | '
+        'Etot: -1.000000 eV | Epot: -1.200000 eV | Ekin: 0.200000 eV\n'
+        'Step:      1 | Time: 10:00:01 | N: 3 | V: 10.100 Å³ | '
+        'Etot: -0.990000 eV | Epot: -1.180000 eV | Ekin: 0.190000 eV\n',
+        encoding='utf-8',
+    )
+    nve = analyze.parse_nve_log(nve_log)
+    assert nve[0].tolist() == [0, 1]
+    assert np.isnan(nve[6]).all()
+
+    nvt_log = tmp_path / 'default_nvt.log'
+    nvt_log.write_text(
+        'Step:      0 | Time: 10:10:00 | N: 3 | V: 10.000 Å³ | T: 298.00 K\n'
+        'Step:      1 | Time: 10:10:01 | N: 3 | V: 10.020 Å³ | T: 300.00 K\n',
+        encoding='utf-8',
+    )
+    nvt = analyze.parse_nvt_log(nvt_log)
+    assert nvt[3].tolist() == [298.0, 300.0]
+    assert np.isnan(nvt[4]).all()
+    assert np.isnan(nvt[5]).all()
+    assert np.isnan(nvt[6]).all()
+
+    npt_log = tmp_path / 'default_npt.log'
+    npt_log.write_text(
+        'Step:      0 | Time: 10:20:00 | N: 3 | P: 1.0 bar | T: 299.00 K\n'
+        'Step:      1 | Time: 10:20:01 | N: 3 | P: 0.8 bar | T: 300.00 K\n',
+        encoding='utf-8',
+    )
+    npt = analyze.parse_npt_log(npt_log)
+    assert npt[2].tolist() == [1.0, 0.8]
+    assert np.isnan(npt[4]).all()
+    assert np.isnan(npt[5]).all()
+    assert np.isnan(npt[6]).all()
+    assert np.isnan(npt[7]).all()
+
+
 def test_analyze_nve_and_nvt_metrics(fixtures_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(analyze.config, 'BLOCK_SIZE', 2)
     monkeypatch.setattr(analyze.config, 'ANALYZE_MOVING_AVG_WINDOW', 2)
@@ -78,6 +117,66 @@ def test_analyze_nve_and_nvt_metrics(fixtures_dir, tmp_path, monkeypatch):
     assert nvt_metrics['frames'] == 4
     assert nvt_metrics['temp_mean'] == pytest.approx((300.0 + 302.0 + 299.0) / 3.0)
     assert nvt_metrics['temp_deviation_ratio'] < 0.01
+
+
+def test_analyze_helpers_support_default_non_verbose_logs(tmp_path, monkeypatch):
+    monkeypatch.setattr(analyze.config, 'BLOCK_SIZE', 2)
+    monkeypatch.setattr(analyze.config, 'ANALYZE_MOVING_AVG_WINDOW', 2)
+    monkeypatch.setattr(analyze.config, 'ANALYZE_DPI', 80)
+    monkeypatch.setattr(analyze.config, 'NVT_TEMPERATURE_K', 300.0)
+    monkeypatch.setattr(analyze.config, 'NPT_TEMPERATURE_K', 300.0)
+    monkeypatch.setattr(analyze.config, 'NPT_PRESSURE_BAR', 1.0)
+
+    nve_log = tmp_path / 'default_nve.log'
+    nve_log.write_text(
+        'Step:      0 | Time: 10:00:00 | N: 3 | V: 10.000 Å³ | '
+        'Etot: -1.000000 eV | Epot: -1.200000 eV | Ekin: 0.200000 eV\n'
+        'Step:      1 | Time: 10:00:01 | N: 3 | V: 10.100 Å³ | '
+        'Etot: -0.990000 eV | Epot: -1.180000 eV | Ekin: 0.190000 eV\n',
+        encoding='utf-8',
+    )
+    nve_metrics = analyze.analyze_nve(
+        str(nve_log),
+        skip=0,
+        output_dir=tmp_path / 'nve',
+        generate_plots=False,
+    )
+    assert nve_metrics['frames'] == 2
+    assert nve_metrics['r'] > 0
+
+    nvt_log = tmp_path / 'default_nvt.log'
+    nvt_log.write_text(
+        'Step:      0 | Time: 10:10:00 | N: 3 | V: 10.000 Å³ | T: 298.00 K\n'
+        'Step:      1 | Time: 10:10:01 | N: 3 | V: 10.020 Å³ | T: 300.00 K\n'
+        'Step:      2 | Time: 10:10:02 | N: 3 | V: 10.030 Å³ | T: 302.00 K\n',
+        encoding='utf-8',
+    )
+    nvt_metrics = analyze.analyze_nvt(
+        str(nvt_log),
+        skip=0,
+        output_dir=tmp_path / 'nvt',
+        generate_plots=False,
+    )
+    assert nvt_metrics['frames'] == 3
+    assert nvt_metrics['temp_mean'] == pytest.approx(300.0)
+    assert nvt_metrics['energy_drift_per_1000steps'] == 0.0
+
+    npt_log = tmp_path / 'default_npt.log'
+    npt_log.write_text(
+        'Step:      0 | Time: 10:20:00 | N: 3 | P: 1.0 bar | T: 299.00 K\n'
+        'Step:      1 | Time: 10:20:01 | N: 3 | P: 0.8 bar | T: 300.00 K\n'
+        'Step:      2 | Time: 10:20:02 | N: 3 | P: 1.2 bar | T: 301.00 K\n',
+        encoding='utf-8',
+    )
+    npt_metrics = analyze.analyze_npt(
+        str(npt_log),
+        skip=0,
+        output_dir=tmp_path / 'npt',
+        generate_plots=False,
+    )
+    assert npt_metrics['frames'] == 3
+    assert npt_metrics['pressure_mean'] == pytest.approx(1.0)
+    assert npt_metrics['final_volume'] is None
 
 
 def test_analyze_npt_metrics_with_compare_log(fixtures_dir, tmp_path, monkeypatch):

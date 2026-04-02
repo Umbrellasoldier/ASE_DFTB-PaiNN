@@ -295,7 +295,7 @@ def _build_arg_parser():
     )
     parser.add_argument(
         '--output-dir', default=None,
-        help='输出目录；默认自动创建时间戳目录 output/YYYYMMDD_HHMMSS_freq/',
+        help='输出目录；默认自动创建 output/YYYYMMDD/YYYYMMDD_HHMMSS_freq/',
     )
     return parser
 

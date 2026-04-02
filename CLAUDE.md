@@ -34,7 +34,7 @@ python simulation/run_workflow.py [--resume-dir DIR]
 
 # Batch processing (from repo root or any directory — handles cwd internally)
 python src/scripts/batch_ts_freq.py [--stages ts freq irc] [--start N] [--end N]
-python src/scripts/batch_ts_freq.py --resume-batch output/YYYYMMDD_HHMMSS_batch
+python src/scripts/batch_ts_freq.py --resume-batch output/YYYYMMDD/YYYYMMDD_HHMMSS_batch
 python src/scripts/batch_ts_freq.py --input-dir /path/to/xyz --pattern "mol_*.xyz"
 
 # Run analysis (from src/ directory)
@@ -102,7 +102,7 @@ Tests live in `tests/` (configured in `pytest.ini`). `conftest.py` adds both `sr
 ## Key Design Decisions
 
 - **Checkpoint/handoff system**: `save_checkpoint()` persists positions/velocities/cell as pickle. `RESTART_FROM` resumes same-stage; `*_HANDOFF_FROM` passes state between stages. Do not mix these — `RESTART_FROM` is only for same-stage restart.
-- **Output isolation**: Every run creates a timestamped directory under `output/` (`YYYYMMDD_HHMMSS_<task>/`).
+- **Output isolation**: Every run creates a timestamped directory under `output/YYYYMMDD/` (`YYYYMMDD_HHMMSS_<task>/`).
 - **NPT is experimental**: The PaiNN delta model lacks stress tensor training. Its garbage stress output is summed with DFTB stress in SumCalculator, causing pressure sign inversion and thermal explosion. NPT requires a stress-trained model to be production-ready.
 - **Working directory matters**: DFTB+ writes temporary `.hsd`/`.out` files to the process cwd. The `working_directory()` context manager in `calculators.py` ensures these land in the output directory, not the repo root.
 

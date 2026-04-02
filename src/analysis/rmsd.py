@@ -21,6 +21,12 @@ sys.path.insert(0, _src_dir)
 import config
 from simulation.calculators import create_output_dir
 
+try:
+    from spyrmsd.rmsd import symmrmsd as _symmrmsd
+    HAS_SPYRMSD = True
+except ImportError:
+    HAS_SPYRMSD = False
+
 
 def kabsch_align(P, Q):
     """
@@ -83,6 +89,63 @@ def get_backbone_indices_from_pdb(pdb_file):
     return result
 
 
+def _build_adjacency(atoms, sel_idx):
+    """
+    用 ASE NeighborList 构建原子键连邻接矩阵（sel_idx 子集）。
+
+    返回：(N_sel, N_sel) int numpy array，成键为 1，其余为 0。
+    """
+    import numpy as np
+    from ase.neighborlist import NeighborList, natural_cutoffs
+
+    cutoffs = natural_cutoffs(atoms, mult=1.2)
+    nl = NeighborList(cutoffs, self_interaction=False, bothways=True)
+    nl.update(atoms)
+
+    n_all = len(atoms)
+    adj_full = np.zeros((n_all, n_all), dtype=np.int32)
+    for i in range(n_all):
+        indices, _ = nl.get_neighbors(i)
+        for j in indices:
+            adj_full[i, j] = 1
+
+    sel = np.array(sel_idx)
+    return adj_full[np.ix_(sel, sel)]
+
+
+def calc_rmsd_symm_batch(atoms_list, ref_atoms, sel_idx):
+    """
+    使用 spyrmsd 对整条轨迹批量计算对称感知 RMSD。
+
+    对称操作只计算一次（cache=True），适合多帧同一分子的情况。
+
+    参数：
+        atoms_list : ASE Atoms 对象列表（轨迹帧）
+        ref_atoms  : 参考结构 ASE Atoms 对象
+        sel_idx    : 参与计算的原子索引列表
+
+    返回：
+        rmsd_arr : shape (n_frames,) 的 numpy array，单位 Å
+    """
+    import numpy as np
+    from ase.data import atomic_numbers
+
+    sel = np.array(sel_idx)
+    ref_pos = ref_atoms.get_positions()[sel]
+    ref_anum = np.array([atomic_numbers[s] for s in ref_atoms.get_chemical_symbols()])[sel]
+    ref_adj = _build_adjacency(ref_atoms, sel_idx)
+
+    coords_list = [a.get_positions()[sel] for a in atoms_list]
+
+    results = _symmrmsd(
+        ref_pos, coords_list,
+        ref_anum, ref_anum,
+        ref_adj, ref_adj,
+        center=True, minimize=True, cache=True,
+    )
+    return np.array(results)
+
+
 def main():
     parser = argparse.ArgumentParser(description='骨架 RMSD / RMSF 分析')
     parser.add_argument('traj_file', help='轨迹文件路径（ASE .traj 格式）')
@@ -94,6 +157,9 @@ def main():
                         help='PDB 拓扑文件（用于识别骨架原子；未提供则使用所有重原子）')
     parser.add_argument('--timestep', type=float, default=None,
                         help='每帧时间间隔（ps），默认从 config 推算')
+    parser.add_argument('--symmetry', action='store_true', default=False,
+                        help='启用对称感知 RMSD（需安装 spyrmsd；仅适用于单连通分子，'
+                             '多分子/周期性体系请勿使用）')
     args = parser.parse_args()
 
     skip = args.skip if args.skip is not None else config.RMSD_SKIP_FRAMES
@@ -147,15 +213,19 @@ def main():
         dt_ps = config.NVT_TIMESTEP_FS * config.NVT_LOG_INTERVAL / 1000.0
 
     # 计算 RMSD（每帧）
-    rmsd_arr = np.zeros(n_frames)
-    all_pos  = np.zeros((n_frames, len(sel_idx), 3))
+    all_pos = np.array([a.get_positions()[sel_idx] for a in atoms_list])
 
-    for i, atoms in enumerate(atoms_list):
-        pos = atoms.get_positions()[sel_idx]
-        all_pos[i] = pos
-        rmsd_arr[i] = calc_rmsd(pos, ref_pos)
-        if (i + 1) % 100 == 0:
-            print(f"  RMSD 帧 {i+1}/{n_frames}...")
+    if args.symmetry and HAS_SPYRMSD:
+        print(f"使用 spyrmsd 对称感知 RMSD（批量，cache=True）...")
+        rmsd_arr = calc_rmsd_symm_batch(atoms_list, ref_atoms, sel_idx)
+    else:
+        if args.symmetry and not HAS_SPYRMSD:
+            print("警告：--symmetry 需要 spyrmsd，未安装，回退到标准 Kabsch RMSD。")
+        rmsd_arr = np.zeros(n_frames)
+        for i in range(n_frames):
+            rmsd_arr[i] = calc_rmsd(all_pos[i], ref_pos)
+            if (i + 1) % 100 == 0:
+                print(f"  RMSD 帧 {i+1}/{n_frames}...")
 
     # 计算 RMSF（每原子）
     # 先对轨迹做平均结构，再计算各原子对平均的偏差
