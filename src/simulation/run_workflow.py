@@ -7,7 +7,7 @@ run_workflow.py —— 统一工作流入口
 运行方式：
     cd /home/caoxiangyu/delta_painn_lammps/ase_painn/src/
     python simulation/run_workflow.py
-    python simulation/run_workflow.py --resume-dir /path/to/output/..._workflow
+    python simulation/run_workflow.py --resume-dir /path/to/output/YYYYMMDD/YYYYMMDD_HHMMSS_workflow
 """
 
 import argparse
@@ -247,7 +247,7 @@ def _evaluate_gate(stage, stage_result, analysis_result):
             '正向已收敛' if fwd_conv else ('反向已收敛' if rev_conv else '双向均未收敛')
         )
         if not structure_exists:
-            reason = '未找到 IRC 正向终点结构文件。'
+            reason = '未找到 IRC 交接终点结构文件。'
         elif require_both and not (fwd_conv and rev_conv):
             reason = f'IRC 追踪未完全收敛（{directions_desc}），要求双向均收敛。'
         else:
@@ -344,6 +344,27 @@ def _completed_checkpoint(stage_info):
     if checkpoint_file and os.path.isfile(checkpoint_file):
         return checkpoint_file
     return None
+
+
+def _prepare_irc_runtime_inputs(status):
+    original_eigenmode = config.IRC_EIGENMODE_FILE
+    original_freq_cache = config.IRC_FREQ_CACHE_DIR
+
+    ts_info = status['stages'].get('ts') or {}
+    ts_result = ts_info.get('result') or {}
+    ts_eigenmode = ts_result.get('eigenmode_log_file')
+    if ts_eigenmode and os.path.isfile(ts_eigenmode) and not config.IRC_EIGENMODE_FILE:
+        config.IRC_EIGENMODE_FILE = ts_eigenmode
+        print(f'  IRC 本征模：自动使用 ts 阶段输出 <- {ts_eigenmode}')
+
+    freq_info = status['stages'].get('freq') or {}
+    freq_result = freq_info.get('result') or {}
+    freq_output_dir = freq_result.get('output_dir')
+    if freq_output_dir and os.path.isdir(freq_output_dir) and not config.IRC_FREQ_CACHE_DIR:
+        config.IRC_FREQ_CACHE_DIR = freq_output_dir
+        print(f'  IRC Hessian 缓存：自动使用 freq 阶段输出 <- {freq_output_dir}')
+
+    return original_eigenmode, original_freq_cache
 
 
 def _resolve_stage_start(stage, checkpoint_file, resume_enabled, previous_stage, previous_structure, previous_checkpoint):
@@ -501,23 +522,9 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
         os.makedirs(stage_dir, exist_ok=True)
         checkpoint_file = _default_checkpoint_for(stage_dir)
         input_file = _stage_input(stage, previous_structure)
-
-        # IRC 阶段：自动从已完成的 ts 阶段结果中提取本征模文件
-        if stage == 'irc' and 'ts' in status['stages']:
-            ts_info = status['stages']['ts']
-            ts_result = ts_info.get('result') or {}
-            ts_eigenmode = ts_result.get('eigenmode_log_file')
-            if ts_eigenmode and os.path.isfile(ts_eigenmode) and not config.IRC_EIGENMODE_FILE:
-                config.IRC_EIGENMODE_FILE = ts_eigenmode
-                print(f'  IRC 本征模：自动使用 ts 阶段输出 <- {ts_eigenmode}')
-            ts_freq_cache = ts_result.get('output_dir')
-            if ts_freq_cache and not config.IRC_FREQ_CACHE_DIR:
-                # 尝试从 freq 阶段获取缓存目录
-                if 'freq' in status['stages']:
-                    freq_result = (status['stages']['freq'].get('result') or {})
-                    freq_output_dir = freq_result.get('output_dir')
-                    if freq_output_dir and os.path.isdir(freq_output_dir):
-                        config.IRC_FREQ_CACHE_DIR = freq_output_dir
+        irc_runtime_inputs = None
+        if stage == 'irc':
+            irc_runtime_inputs = _prepare_irc_runtime_inputs(status)
 
         stage_start = _resolve_stage_start(
             stage=stage,
@@ -674,6 +681,9 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
                 },
             )
             continue
+        finally:
+            if irc_runtime_inputs is not None:
+                config.IRC_EIGENMODE_FILE, config.IRC_FREQ_CACHE_DIR = irc_runtime_inputs
 
     status['completed'] = all(status['stages'][stage]['status'] == 'completed' for stage in stages)
     status['current_stage'] = None
@@ -700,7 +710,11 @@ def run_workflow(resume_dir=None, resume=None, environment=None):
 
 def main():
     parser = argparse.ArgumentParser(description='统一工作流入口：minimize -> nve -> nvt -> [npt]')
-    parser.add_argument('--resume-dir', default=None, help='已有 workflow 根目录；提供后从其中的 workflow_status.json 续跑')
+    parser.add_argument(
+        '--resume-dir',
+        default=None,
+        help='已有 workflow 根目录（例如 output/YYYYMMDD/YYYYMMDD_HHMMSS_workflow）；提供后从其中的 workflow_status.json 续跑',
+    )
     parser.add_argument('--no-resume', action='store_true', help='忽略 WORKFLOW_RESUME，强制从新工作流开始')
     args = parser.parse_args()
 

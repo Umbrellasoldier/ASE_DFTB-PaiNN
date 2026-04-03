@@ -39,110 +39,86 @@ def block_average(data, block_size):
     return float(np.mean(block_means)), float(np.std(block_means, ddof=1) / np.sqrt(n_blocks))
 
 
-def parse_nve_log(filename):
-    """解析 NVE 日志文件。"""
-    pattern = re.compile(
-        r"Step:\s*(\d+).*?"
-        r"N:\s*(\d+).*?"
-        r"V:\s*([-\d.]+).*?"
-        r"Etot:\s*([-\d.]+)\s*eV.*?"
-        r"Epot:\s*([-\d.]+)\s*eV.*?"
-        r"Ekin:\s*([-\d.]+)\s*eV"
-    )
-    temp_pat = re.compile(r"T:\s*([-\d.]+)\s*K")
-    steps, ns, vols, etots, epots, ekins, temps = [], [], [], [], [], [], []
-    with open(filename, 'r') as handle:
+_LOG_FIELD_PATTERNS = {
+    'step': re.compile(r"Step:\s*(\d+)"),
+    'n': re.compile(r"N:\s*(\d+)"),
+    'v': re.compile(r"V:\s*([-\d.]+)"),
+    'p': re.compile(r"P:\s*([-\d.]+)\s*bar"),
+    't': re.compile(r"T:\s*([-\d.]+)\s*K"),
+    'etot': re.compile(r"Etot:\s*([-\d.]+)\s*eV"),
+    'epot': re.compile(r"Epot:\s*([-\d.]+)\s*eV"),
+    'ekin': re.compile(r"Ekin:\s*([-\d.]+)\s*eV"),
+}
+
+
+def _extract_log_field(line, field_name):
+    match = _LOG_FIELD_PATTERNS[field_name].search(line)
+    if not match:
+        return None
+    value = match.group(1)
+    if field_name in ('step', 'n'):
+        return int(value)
+    return float(value)
+
+
+def _parse_step_lines(filename, required_fields, optional_fields=()):
+    columns = {field: [] for field in (*required_fields, *optional_fields)}
+    with open(filename, 'r', encoding='utf-8') as handle:
         for line in handle:
-            match = pattern.search(line)
-            if match:
-                steps.append(int(match.group(1)))
-                ns.append(int(match.group(2)))
-                vols.append(float(match.group(3)))
-                etots.append(float(match.group(4)))
-                epots.append(float(match.group(5)))
-                ekins.append(float(match.group(6)))
-                temp_match = temp_pat.search(line)
-                temps.append(float(temp_match.group(1)) if temp_match else float('nan'))
-    return (
-        np.array(steps), np.array(ns), np.array(vols), np.array(etots),
-        np.array(epots), np.array(ekins), np.array(temps),
+            if 'Step:' not in line:
+                continue
+
+            row = {}
+            for field in required_fields:
+                value = _extract_log_field(line, field)
+                if value is None:
+                    row = None
+                    break
+                row[field] = value
+            if row is None:
+                continue
+
+            for field in optional_fields:
+                value = _extract_log_field(line, field)
+                row[field] = float('nan') if value is None else value
+
+            for field, value in row.items():
+                columns[field].append(value)
+
+    if not columns[required_fields[0]]:
+        return tuple(np.array([]) for _ in range(len(required_fields) + len(optional_fields)))
+
+    arrays = []
+    for field in (*required_fields, *optional_fields):
+        dtype = int if field in ('step', 'n') else float
+        arrays.append(np.array(columns[field], dtype=dtype))
+    return tuple(arrays)
+
+
+def parse_nve_log(filename):
+    """解析 NVE 日志文件，兼容默认模式和 verbose 模式。"""
+    return _parse_step_lines(
+        filename,
+        required_fields=('step', 'n', 'v', 'etot', 'epot', 'ekin'),
+        optional_fields=('t',),
     )
 
 
 def parse_nvt_log(filename):
-    """解析 NVT 日志文件。"""
-    pattern = re.compile(
-        r"Step:\s*(\d+).*?"
-        r"N:\s*(\d+).*?"
-        r"V:\s*([-\d.]+).*?"
-        r"T:\s*([-\d.]+)\s*K"
-    )
-    energy_pat = re.compile(
-        r"Etot:\s*([-\d.]+)\s*eV.*?"
-        r"Epot:\s*([-\d.]+)\s*eV.*?"
-        r"Ekin:\s*([-\d.]+)\s*eV"
-    )
-    steps, ns, vols, temps, etots, epots, ekins = [], [], [], [], [], [], []
-    with open(filename, 'r') as handle:
-        for line in handle:
-            match = pattern.search(line)
-            if match:
-                steps.append(int(match.group(1)))
-                ns.append(int(match.group(2)))
-                vols.append(float(match.group(3)))
-                temps.append(float(match.group(4)))
-                energy_match = energy_pat.search(line)
-                if energy_match:
-                    etots.append(float(energy_match.group(1)))
-                    epots.append(float(energy_match.group(2)))
-                    ekins.append(float(energy_match.group(3)))
-                else:
-                    etots.append(float('nan'))
-                    epots.append(float('nan'))
-                    ekins.append(float('nan'))
-    return (
-        np.array(steps), np.array(ns), np.array(vols), np.array(temps),
-        np.array(etots), np.array(epots), np.array(ekins),
+    """解析 NVT 日志文件，兼容默认模式和 verbose 模式。"""
+    return _parse_step_lines(
+        filename,
+        required_fields=('step', 'n', 'v', 't'),
+        optional_fields=('etot', 'epot', 'ekin'),
     )
 
 
 def parse_npt_log(filename):
-    """解析 NPT 日志文件。"""
-    pattern = re.compile(
-        r"Step:\s*(\d+).*?"
-        r"N:\s*(\d+).*?"
-        r"P:\s*([-\d.]+)\s*bar.*?"
-        r"T:\s*([-\d.]+)\s*K"
-    )
-    vol_pat = re.compile(r"V:\s*([-\d.]+)\s*Å")
-    energy_pat = re.compile(
-        r"Etot:\s*([-\d.]+)\s*eV.*?"
-        r"Epot:\s*([-\d.]+)\s*eV.*?"
-        r"Ekin:\s*([-\d.]+)\s*eV"
-    )
-    steps, ns, press, temps, vols, etots, epots, ekins = [], [], [], [], [], [], [], []
-    with open(filename, 'r') as handle:
-        for line in handle:
-            match = pattern.search(line)
-            if match:
-                steps.append(int(match.group(1)))
-                ns.append(int(match.group(2)))
-                press.append(float(match.group(3)))
-                temps.append(float(match.group(4)))
-                volume_match = vol_pat.search(line)
-                vols.append(float(volume_match.group(1)) if volume_match else float('nan'))
-                energy_match = energy_pat.search(line)
-                if energy_match:
-                    etots.append(float(energy_match.group(1)))
-                    epots.append(float(energy_match.group(2)))
-                    ekins.append(float(energy_match.group(3)))
-                else:
-                    etots.append(float('nan'))
-                    epots.append(float('nan'))
-                    ekins.append(float('nan'))
-    return (
-        np.array(steps), np.array(ns), np.array(press), np.array(temps),
-        np.array(vols), np.array(etots), np.array(epots), np.array(ekins),
+    """解析 NPT 日志文件，兼容默认模式和 verbose 模式。"""
+    return _parse_step_lines(
+        filename,
+        required_fields=('step', 'n', 'p', 't'),
+        optional_fields=('v', 'etot', 'epot', 'ekin'),
     )
 
 

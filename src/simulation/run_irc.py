@@ -25,7 +25,7 @@ run_irc.py —— 内禀反应坐标（IRC）追踪入口
 注意：
     - 若 USE_PAINN=True，PaiNN 模型在 IRC 路径上的非平衡构型处可能不可靠
     - IRC 步长 IRC_STEP_SIZE 和最大步数 IRC_MAX_STEPS 影响路径精度和计算量
-    - 正向终点作为 structure_file 参与工作流 handoff 链
+    - structure_file 优先使用正向终点；若仅反向收敛，则交接反向终点
 
 参考文献：
     Gonzalez & Schlegel, JCP 90, 2154 (1989) — GS2 IRC
@@ -112,10 +112,8 @@ def _load_eigenmode(atoms, eigenmode_source, eigenmode_file, freq_cache_dir):
         if not os.path.isdir(resolved):
             raise FileNotFoundError(f'频率缓存目录不存在：{resolved}')
         from ase.vibrations import Vibrations
-        from ase.units import _amu
-        n_atoms = len(atoms)
-        # 使用虚拟计算器重建 Hessian
-        vib = Vibrations(atoms, name=os.path.join(resolved, config.DFTB_LABEL))
+        # run_freq.py 固定使用 vib 作为 ASE 缓存 basename。
+        vib = Vibrations(atoms, name=os.path.join(resolved, 'vib'))
         try:
             hessian = vib.get_vibrations().get_hessian_2d()
         except Exception as exc:
@@ -165,7 +163,7 @@ def _mass_weighted_step(atoms, step_size):
     """
     在质量加权坐标中沿负梯度方向执行一步最速下降。
 
-    更新 atoms 坐标，返回 (rms_force, energy, delta_x_max)。
+    更新 atoms 坐标，返回位移后几何的 (rms_force, energy, delta_x_max)。
     """
     import numpy as np
 
@@ -190,9 +188,17 @@ def _mass_weighted_step(atoms, step_size):
 
     atoms.set_positions(atoms.get_positions() + delta_x)
 
+    forces = atoms.get_forces()
+    energy = atoms.get_potential_energy()
     rms_force = float(np.sqrt((forces ** 2).mean()))
     delta_x_max = float(np.abs(delta_x).max())
     return rms_force, energy, delta_x_max
+
+
+def _select_handoff_structure(forward_structure_file, reverse_structure_file, forward_converged, reverse_converged):
+    if reverse_converged and not forward_converged:
+        return reverse_structure_file
+    return forward_structure_file
 
 
 def _run_one_direction(atoms_start, calc, direction_label, eigenmode, step_size,
@@ -207,10 +213,9 @@ def _run_one_direction(atoms_start, calc, direction_label, eigenmode, step_size,
 
     返回 (atoms_final, traj_frames, energy_records, n_steps, converged)
       traj_frames: list of Atoms（含初始偏移后的第一个点）
-      energy_records: list of dict（step, direction, energy_eV, rms_force, reaction_coordinate）
+      energy_records: list of dict（对应实际保存几何的 step, direction, energy_eV, rms_force, reaction_coordinate）
     """
     import numpy as np
-    from ase.io import Trajectory
 
     atoms = atoms_start.copy()
     atoms.calc = calc
@@ -246,7 +251,7 @@ def _run_one_direction(atoms_start, calc, direction_label, eigenmode, step_size,
 
     prev_energy = energy_init
     for step in range(1, max_steps + 1):
-        rms_force, energy, delta_x_max = _mass_weighted_step(atoms, step_size)
+        rms_force, energy, _delta_x_max = _mass_weighted_step(atoms, step_size)
         reaction_coord += step_size
         n_steps = step
 
@@ -468,6 +473,12 @@ def run_irc_stage(input_file=None, output_dir=None, show_guidance=True, environm
         # 写出结构文件
         write(forward_structure_file, fwd_atoms_final)
         write(reverse_structure_file, rev_atoms_final)
+        handoff_structure_file = _select_handoff_structure(
+            forward_structure_file,
+            reverse_structure_file,
+            fwd_conv,
+            rev_conv,
+        )
 
         # 写出完整轨迹（reverse 反转 + TS + forward）
         traj_all = list(reversed(rev_traj)) + [atoms_ts] + fwd_traj
@@ -500,7 +511,7 @@ def run_irc_stage(input_file=None, output_dir=None, show_guidance=True, environm
             'success': fwd_conv and rev_conv,
             'input_file': input_file,
             'output_dir': output_dir,
-            'structure_file': forward_structure_file,
+            'structure_file': handoff_structure_file,
             'forward_structure': forward_structure_file,
             'reverse_structure': reverse_structure_file,
             'trajectory_file': path_trajectory_file,
@@ -555,7 +566,7 @@ def _build_arg_parser():
     )
     parser.add_argument(
         '--output-dir', default=None,
-        help='输出目录；默认自动创建时间戳目录 output/YYYYMMDD_HHMMSS_irc/',
+        help='输出目录；默认自动创建 output/YYYYMMDD/YYYYMMDD_HHMMSS_irc/',
     )
     parser.add_argument(
         '--eigenmode-file', default=None,

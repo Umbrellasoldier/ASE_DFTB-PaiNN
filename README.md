@@ -177,7 +177,7 @@ src/
 每次运行自动输出到带时间戳的独立目录，历史结果不被覆盖：
 
 ```
-output/YYYYMMDD_HHMMSS_<task>/
+output/YYYYMMDD/YYYYMMDD_HHMMSS_<task>/
 ```
 
 ### 2.5 标准工作流程
@@ -193,7 +193,7 @@ output/YYYYMMDD_HHMMSS_<task>/
    → NVE/NVT 自动分析并执行门控
         ↓
 3. 若需中断后继续：
-   python simulation/run_workflow.py --resume-dir output/..._workflow
+   python simulation/run_workflow.py --resume-dir output/YYYYMMDD/YYYYMMDD_HHMMSS_workflow
         ↓
 4. 如需手动逐阶段控制，仍可分别运行：
    python simulation/run_minimize.py

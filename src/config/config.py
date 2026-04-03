@@ -44,7 +44,7 @@ PAINN_CUTOFF_RADIUS = 5.0
 # ==============================================================================
 
 # OpenMP 线程数（控制 DFTB+ 并行）
-OMP_NUM_THREADS = 24
+OMP_NUM_THREADS = 4
 
 # PyTorch 线程数（控制 PaiNN 推理）
 TORCH_NUM_THREADS = 4
@@ -63,6 +63,11 @@ SCC_TOLERANCE_LOOSE = 1e-5
 
 # 最大 SCC 迭代次数
 DFTB_MAX_SCC_ITERATIONS = 1000
+
+# SCC Mixer（可选，None 使用 DFTB+ 默认 Broyden）
+# Anderson 可抑制电荷振荡，测试表明对批次失败结构收敛率 65.9%（138 中 91 个）
+# 设为 None 禁用自定义 mixer，使用默认值
+DFTB_MIXER = 'Anderson { History = 20 }'  # 或 None
 
 # 是否开启完整第三阶修正（标准 DFTB3）
 DFTB_THIRD_ORDER_FULL = 'Yes'
@@ -123,7 +128,7 @@ RESTART_FROM = None
 # WORKFLOW_STAGES = ['minimize', 'freq']
 WORKFLOW_STAGES = ['ts', 'freq', 'irc']
 
-# 工作流根目录名；实际输出目录格式为 output/YYYYMMDD_HHMMSS_workflow/
+# 工作流根目录名；实际输出目录格式为 output/YYYYMMDD/YYYYMMDD_HHMMSS_workflow/
 WORKFLOW_ROOT_NAME = 'workflow'
 
 # True = 允许从已有 workflow_status.json 继续；新工作流不受影响
@@ -590,6 +595,9 @@ SS_SKIP_FRAMES = 100
 
 # True = 仅 Cα 原子（需 PDB 拓扑确认位置），False = N+CA+C+O 四原子骨架
 RMSD_BACKBONE_ONLY = True
+
+# True = 仅重原子（非H），False = 所有原子（含H）
+RMSD_HEAVY_ONLY = True
 
 
 if __name__ == '__main__':

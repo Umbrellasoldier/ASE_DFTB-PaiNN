@@ -15,6 +15,7 @@
 #   prepare_md_start(...)             —— 统一解析 fresh/restart/handoff 启动模式
 # ==============================================================================
 
+import datetime
 import os
 import sys
 from contextlib import contextmanager
@@ -62,20 +63,20 @@ def create_output_dir(task_name, base_dir=None, dir_name=None, echo=True):
     """
     创建输出目录并返回其绝对路径。
 
-    默认目录结构：<project_root>/output/YYYYMMDD_HHMMSS_<task_name>/
-    当同时传入 base_dir 和 dir_name 时，直接创建 <base_dir>/<dir_name>/。
+    默认目录结构：<project_root>/output/YYYYMMDD/YYYYMMDD_HHMMSS_<task_name>/
+    当传入 dir_name 时，直接创建 <base_dir>/<dir_name>/。
     """
-    import datetime
-
     if base_dir is None:
         project_root = os.path.dirname(_src_dir)
         base_dir = os.path.join(project_root, 'output')
 
     if dir_name is None:
-        timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-        dir_name = f"{timestamp}_{task_name}"
-
-    output_dir = os.path.abspath(os.path.join(base_dir, dir_name))
+        now = datetime.datetime.now()
+        date_dir = now.strftime('%Y%m%d')
+        timestamp = now.strftime('%Y%m%d_%H%M%S')
+        output_dir = os.path.abspath(os.path.join(base_dir, date_dir, f"{timestamp}_{task_name}"))
+    else:
+        output_dir = os.path.abspath(os.path.join(base_dir, dir_name))
     os.makedirs(output_dir, exist_ok=True)
     if echo:
         print(f"输出目录：{output_dir}")
@@ -203,6 +204,11 @@ def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
         periodic_kwargs['Hamiltonian_EwaldParameter'] = config.DFTB_EWALD_PARAMETER
         periodic_kwargs['kpts'] = (1, 1, 1)
 
+    # 可选 mixer 参数
+    mixer_kwargs = {}
+    if config.DFTB_MIXER is not None:
+        mixer_kwargs['Hamiltonian_Mixer'] = config.DFTB_MIXER
+
     dftb_calc = Dftb(
         label=label,
         ParserOptions_ParserVersion=9,
@@ -216,6 +222,7 @@ def create_dftb_calculator(scc_tolerance=None, label='h2o', enable_stress=False,
         Analysis=analysis_block,
         Options_WriteDetailedOut='Yes',
         Options_WriteResultsTag='Yes',
+        **mixer_kwargs,
         **periodic_kwargs,
     )
 

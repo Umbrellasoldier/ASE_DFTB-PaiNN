@@ -1,5 +1,6 @@
 import os
 import pickle
+import re
 import sys
 import types
 
@@ -36,6 +37,12 @@ def test_create_output_dir_and_working_directory(tmp_path, capsys):
     assert output_dir == str(tmp_path / 'custom')
     assert (tmp_path / 'custom').is_dir()
     assert '输出目录' in capsys.readouterr().out
+
+    auto_output_dir = calculators.create_output_dir('unit', base_dir=tmp_path, echo=False)
+    assert os.path.dirname(os.path.dirname(auto_output_dir)) == str(tmp_path)
+    assert re.fullmatch(r'\d{8}', os.path.basename(os.path.dirname(auto_output_dir)))
+    assert re.fullmatch(r'\d{8}_\d{6}_unit', os.path.basename(auto_output_dir))
+    assert os.path.isdir(auto_output_dir)
 
     before = os.getcwd()
     with calculators.working_directory(tmp_path / 'nested') as path:

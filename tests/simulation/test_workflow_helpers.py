@@ -274,3 +274,87 @@ def test_run_stage_analysis_dispatch(monkeypatch, tmp_path):
     assert workflow._run_stage_analysis('npt', stage_result) == {'stage': 'npt'}
     assert calls[0][2] == 7
     assert calls[0][4] is True
+
+
+def test_run_workflow_restores_irc_runtime_inputs_between_runs(tmp_path, monkeypatch):
+    created_workflows = []
+
+    def fake_create_output_dir(name):
+        path = tmp_path / f'workflow_{len(created_workflows)}'
+        path.mkdir()
+        created_workflows.append(path)
+        return str(path)
+
+    def write_structure(path):
+        Path(path).write_text('2\n\nH 0 0 0\nH 0 0 0.74\n', encoding='utf-8')
+
+    irc_calls = []
+
+    def run_ts_stage(input_file=None, output_dir=None, show_guidance=None, environment=None):
+        structure = Path(output_dir) / 'ts.xyz'
+        eigenmode = Path(output_dir) / 'eigenmode.log'
+        write_structure(structure)
+        eigenmode.write_text('mode', encoding='utf-8')
+        return {
+            'stage': 'ts',
+            'converged': True,
+            'curvature': -0.5,
+            'structure_file': str(structure),
+            'eigenmode_log_file': str(eigenmode),
+            'output_dir': str(output_dir),
+        }
+
+    def run_freq_stage(input_file=None, output_dir=None, show_guidance=None, environment=None):
+        return {
+            'stage': 'freq',
+            'success': True,
+            'n_imaginary_modes': 1,
+            'output_dir': str(output_dir),
+        }
+
+    def run_irc_stage(input_file=None, output_dir=None, show_guidance=None, environment=None):
+        structure = Path(output_dir) / 'irc_forward.xyz'
+        write_structure(structure)
+        irc_calls.append((workflow.config.IRC_EIGENMODE_FILE, workflow.config.IRC_FREQ_CACHE_DIR))
+        return {
+            'stage': 'irc',
+            'success': True,
+            'structure_file': str(structure),
+            'forward_converged': True,
+            'reverse_converged': True,
+            'energy_barrier_forward_eV': 0.5,
+            'energy_barrier_reverse_eV': 0.3,
+        }
+
+    monkeypatch.setattr(workflow, 'create_output_dir', fake_create_output_dir)
+    monkeypatch.setattr(workflow, 'load_settings_snapshot', lambda *args, **kwargs: None)
+    monkeypatch.setattr(workflow, 'initialize_settings_snapshot', lambda *args, **kwargs: None)
+    monkeypatch.setattr(workflow, 'update_settings_snapshot', lambda *args, **kwargs: None)
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_STAGES', ['ts', 'freq', 'irc'])
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_RESUME', False)
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_STOP_ON_FAILURE', True)
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_ENABLE_ANALYSIS', False)
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_TS_REQUIRE_NEGATIVE_CURVATURE', True)
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_FREQ_MAX_IMAGINARY_MODES', 2)
+    monkeypatch.setattr(workflow.config, 'WORKFLOW_IRC_REQUIRE_BOTH_DIRECTIONS', True)
+    monkeypatch.setattr(workflow.config, 'IRC_EIGENMODE_FILE', None)
+    monkeypatch.setattr(workflow.config, 'IRC_FREQ_CACHE_DIR', None)
+    monkeypatch.setitem(workflow._STAGE_RUNNERS, 'ts', run_ts_stage)
+    monkeypatch.setitem(workflow._STAGE_RUNNERS, 'freq', run_freq_stage)
+    monkeypatch.setitem(workflow._STAGE_RUNNERS, 'irc', run_irc_stage)
+
+    status_1 = workflow.run_workflow(resume=False, environment={'env': 'mock'})
+    status_2 = workflow.run_workflow(resume=False, environment={'env': 'mock'})
+
+    assert irc_calls == [
+        (
+            status_1['stages']['ts']['result']['eigenmode_log_file'],
+            status_1['stages']['freq']['result']['output_dir'],
+        ),
+        (
+            status_2['stages']['ts']['result']['eigenmode_log_file'],
+            status_2['stages']['freq']['result']['output_dir'],
+        ),
+    ]
+    assert workflow.config.IRC_EIGENMODE_FILE is None
+    assert workflow.config.IRC_FREQ_CACHE_DIR is None

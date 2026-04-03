@@ -22,6 +22,143 @@ import argparse
 import os
 import sys
 
+try:
+    from tqdm import tqdm as _tqdm
+    HAS_TQDM = True
+except ImportError:
+    HAS_TQDM = False
+
+try:
+    import pandas as _pd
+    HAS_PANDAS = True
+except ImportError:
+    HAS_PANDAS = False
+
+try:
+    import MDAnalysis as _mda
+    from MDAnalysis.coordinates.memory import MemoryReader as _MemReader
+    from MDAnalysis.analysis.hydrogenbonds import HydrogenBondAnalysis as _HBA
+    HAS_MDA_HBOND = True
+except ImportError:
+    HAS_MDA_HBOND = False
+
+try:
+    import numpy as _np_nb  # numba 函数内部使用的 numpy 引用
+    import numba as _numba
+
+    @_numba.njit(cache=True)
+    def _mic_scalar(dx, dy, dz, cell, cell_inv, use_pbc):
+        """返回最小镜像位移的三个分量（标量输入/输出，numba 友好）。"""
+        if not use_pbc:
+            return dx, dy, dz
+        s0 = cell_inv[0, 0]*dx + cell_inv[0, 1]*dy + cell_inv[0, 2]*dz
+        s1 = cell_inv[1, 0]*dx + cell_inv[1, 1]*dy + cell_inv[1, 2]*dz
+        s2 = cell_inv[2, 0]*dx + cell_inv[2, 1]*dy + cell_inv[2, 2]*dz
+        s0 -= round(s0)
+        s1 -= round(s1)
+        s2 -= round(s2)
+        ox = cell[0, 0]*s0 + cell[0, 1]*s1 + cell[0, 2]*s2
+        oy = cell[1, 0]*s0 + cell[1, 1]*s1 + cell[1, 2]*s2
+        oz = cell[2, 0]*s0 + cell[2, 1]*s1 + cell[2, 2]*s2
+        return ox, oy, oz
+
+    @_numba.njit(cache=True)
+    def _count_hbonds_numba(pos, donor_arr, acceptor_arr, h_arr,
+                             cell, cell_inv, use_pbc,
+                             oh_cutoff, da_cutoff, angle_cutoff_rad):
+        """
+        JIT 编译的氢键计数内核。
+
+        参数均为 numpy 数组（int64 索引，float64 坐标）。
+        返回该帧的氢键总数（int）。
+        """
+        n_h = len(h_arr)
+        n_d = len(donor_arr)
+        n_a = len(acceptor_arr)
+
+        # --- Step 1: 为每个 H 找最近的成键供体 ---
+        h_donor = _np_nb.full(n_h, -1, dtype=_np_nb.int64)
+        h_donor_dist = _np_nb.full(n_h, oh_cutoff + 1.0)
+
+        for hi_pos in range(n_h):
+            hi = h_arr[hi_pos]
+            for di_pos in range(n_d):
+                di = donor_arr[di_pos]
+                dx, dy, dz = _mic_scalar(
+                    pos[di, 0] - pos[hi, 0],
+                    pos[di, 1] - pos[hi, 1],
+                    pos[di, 2] - pos[hi, 2],
+                    cell, cell_inv, use_pbc,
+                )
+                dist = (dx*dx + dy*dy + dz*dz) ** 0.5
+                if dist < oh_cutoff and dist < h_donor_dist[hi_pos]:
+                    h_donor_dist[hi_pos] = dist
+                    h_donor[hi_pos] = di_pos
+
+        # --- Step 2: 对每个 D-H 键搜索受体 ---
+        n_hbonds = 0
+        for hi_pos in range(n_h):
+            if h_donor[hi_pos] < 0:
+                continue
+            hi = h_arr[hi_pos]
+            di = donor_arr[h_donor[hi_pos]]
+
+            # D→H 方向单位向量（原代码与此一致）
+            ddx, ddy, ddz = _mic_scalar(
+                pos[di, 0] - pos[hi, 0],
+                pos[di, 1] - pos[hi, 1],
+                pos[di, 2] - pos[hi, 2],
+                cell, cell_inv, use_pbc,
+            )
+            norm_dh = (ddx*ddx + ddy*ddy + ddz*ddz) ** 0.5
+            if norm_dh < 1e-12:
+                continue
+            ddx /= norm_dh
+            ddy /= norm_dh
+            ddz /= norm_dh
+
+            for ai_pos in range(n_a):
+                ai = acceptor_arr[ai_pos]
+                if ai == di:
+                    continue
+                # D···A 距离
+                dax, day, daz = _mic_scalar(
+                    pos[ai, 0] - pos[di, 0],
+                    pos[ai, 1] - pos[di, 1],
+                    pos[ai, 2] - pos[di, 2],
+                    cell, cell_inv, use_pbc,
+                )
+                dist_da = (dax*dax + day*day + daz*daz) ** 0.5
+                if dist_da >= da_cutoff:
+                    continue
+                # H→A 方向单位向量
+                hax, hay, haz = _mic_scalar(
+                    pos[ai, 0] - pos[hi, 0],
+                    pos[ai, 1] - pos[hi, 1],
+                    pos[ai, 2] - pos[hi, 2],
+                    cell, cell_inv, use_pbc,
+                )
+                norm_ha = (hax*hax + hay*hay + haz*haz) ** 0.5
+                if norm_ha < 1e-12:
+                    continue
+                hax /= norm_ha
+                hay /= norm_ha
+                haz /= norm_ha
+                # D-H···A 角度（H 为顶点）
+                cos_a = ddx*hax + ddy*hay + ddz*haz
+                if cos_a > 1.0:
+                    cos_a = 1.0
+                elif cos_a < -1.0:
+                    cos_a = -1.0
+                if _np_nb.arccos(cos_a) < angle_cutoff_rad:
+                    n_hbonds += 1
+
+        return n_hbonds
+
+    HAS_NUMBA = True
+except ImportError:
+    HAS_NUMBA = False
+
 _ana_dir = os.path.dirname(os.path.abspath(__file__))
 _src_dir = os.path.dirname(_ana_dir)
 sys.path.insert(0, _src_dir)
@@ -64,8 +201,24 @@ def count_hbonds_frame(atoms, oo_cutoff, angle_cutoff_deg,
     if not donor_idx or not h_idx:
         return 0
 
-    # 找每个 H 的成键供体重原子（O-H 或 N-H，距离 < 1.2 Å）
     oh_bond_cutoff = 1.2
+    angle_cutoff_rad = np.deg2rad(angle_cutoff_deg)
+
+    # --- 快速路径：numba JIT 内核 ---
+    if HAS_NUMBA:
+        use_pbc = bool(any(pbc))
+        cell_arr = np.array(cell, dtype=np.float64)
+        cell_inv = np.linalg.inv(cell_arr) if use_pbc else np.eye(3, dtype=np.float64)
+        return int(_count_hbonds_numba(
+            np.ascontiguousarray(pos, dtype=np.float64),
+            np.array(donor_idx, dtype=np.int64),
+            np.array(acceptor_idx, dtype=np.int64),
+            np.array(h_idx, dtype=np.int64),
+            cell_arr, cell_inv, use_pbc,
+            oh_bond_cutoff, oo_cutoff, angle_cutoff_rad,
+        ))
+
+    # --- 普通路径：原始 ASE find_mic 实现 ---
     h_to_donor = {}  # H 索引 → 成键供体重原子索引
     for hi in h_idx:
         min_dist = oh_bond_cutoff + 1.0
@@ -79,26 +232,19 @@ def count_hbonds_frame(atoms, oo_cutoff, angle_cutoff_deg,
         if bonded_d is not None:
             h_to_donor[hi] = bonded_d
 
-    angle_cutoff_rad = np.deg2rad(angle_cutoff_deg)
     n_hbonds = 0
-
-    # 遍历所有 D-H 键，寻找受体
     for hi, donor_i in h_to_donor.items():
-        # H → donor 方向向量
         dr_dh, _ = find_mic(pos[donor_i] - pos[hi], cell=cell, pbc=pbc)
         dr_dh_norm = dr_dh / (np.linalg.norm(dr_dh) + 1e-12)
 
         for acceptor_i in acceptor_idx:
             if acceptor_i == donor_i:
                 continue
-            # D···A 距离
             dr_da, dist_da = find_mic(pos[acceptor_i] - pos[donor_i], cell=cell, pbc=pbc)
             if dist_da >= oo_cutoff:
                 continue
-            # H···A 方向（H → acceptor）
             dr_ha, _ = find_mic(pos[acceptor_i] - pos[hi], cell=cell, pbc=pbc)
             dr_ha_norm = dr_ha / (np.linalg.norm(dr_ha) + 1e-12)
-            # D-H···A 角度（H 为顶点）
             cos_angle = np.clip(np.dot(dr_dh_norm, dr_ha_norm), -1.0, 1.0)
             angle = np.arccos(cos_angle)
             if angle < angle_cutoff_rad:
@@ -152,14 +298,63 @@ def main():
     print(f"氢键判据：D···A < {oo_cutoff} Å，D-H···A 角 < {angle_cutoff}°")
 
     # 统计每帧氢键数
-    n_hbonds_arr = np.zeros(n_frames, dtype=int)
-    for i, atoms in enumerate(atoms_list):
-        n_hbonds_arr[i] = count_hbonds_frame(
-            atoms, oo_cutoff, angle_cutoff,
-            donor_elems=donor_elems, acceptor_elems=acceptor_elems,
+    if HAS_MDA_HBOND:
+        # ── MDAnalysis 路径：增强输出（供体-受体对、氢键寿命）──────────────
+        print("使用 MDAnalysis HydrogenBondAnalysis（增强模式）...")
+        _positions = np.array([a.get_positions() for a in atoms_list], dtype=np.float32)
+        _n_atoms = len(atoms_list[0])
+        _symbols = atoms_list[0].get_chemical_symbols()
+
+        u = _mda.Universe.empty(_n_atoms, trajectory=True)
+        u.add_TopologyAttr('name', _symbols)
+        u.add_TopologyAttr('element', _symbols)
+        u.load_new(_positions, format=_MemReader)
+        if atoms_list[0].get_pbc().any():
+            for _ts, _a in zip(u.trajectory, atoms_list):
+                _ts.dimensions = _a.get_cell_lengths_and_angles()
+
+        _donors_sel = 'name ' + ' '.join(sorted(set(donor_elems)))
+        _acceptors_sel = 'name ' + ' '.join(sorted(set(acceptor_elems)))
+        # MDAnalysis 角度约定：D-H···A > cutoff（我们的 cutoff 是偏离 180° 的最大角）
+        _mda_angle_cutoff = 180.0 - angle_cutoff
+
+        hba = _HBA(
+            u,
+            donors_sel=_donors_sel,
+            hydrogens_sel='name H',
+            acceptors_sel=_acceptors_sel,
+            d_h_cutoff=1.2,
+            d_a_cutoff=oo_cutoff,
+            d_h_a_angle_cutoff=_mda_angle_cutoff,
         )
-        if (i + 1) % 50 == 0:
-            print(f"  处理帧 {i+1}/{n_frames}...")
+        hba.run()
+
+        # 每帧计数
+        counts = hba.count_by_time()
+        n_hbonds_arr = np.array(counts[:, 1], dtype=int) if counts.ndim == 2 else np.array(counts, dtype=int)
+
+        # 保存供体-受体对 CSV
+        if len(hba.results.hbonds) > 0:
+            pairs_data = hba.results.hbonds  # [frame, donor_idx, H_idx, acceptor_idx, dist, angle]
+            cols = ['frame', 'donor_idx', 'H_idx', 'acceptor_idx', 'dist_DA_A', 'angle_DHA_deg']
+            if HAS_PANDAS:
+                _pd.DataFrame(pairs_data[:, :len(cols)], columns=cols).to_csv(
+                    'hbond_pairs.csv', index=False)
+            else:
+                np.savetxt('hbond_pairs.csv', pairs_data[:, :len(cols)],
+                           header=','.join(cols), delimiter=',', comments='')
+            print("已保存：hbond_pairs.csv（供体-受体对详情）")
+        else:
+            print("提示：未检测到氢键，跳过 hbond_pairs.csv。")
+    else:
+        # ── 原始路径：numba/pure-Python ────────────────────────────────────
+        n_hbonds_arr = np.zeros(n_frames, dtype=int)
+        frame_iter = _tqdm(enumerate(atoms_list), total=n_frames, desc='分析帧') if HAS_TQDM else enumerate(atoms_list)
+        for i, atoms in frame_iter:
+            n_hbonds_arr[i] = count_hbonds_frame(
+                atoms, oo_cutoff, angle_cutoff,
+                donor_elems=donor_elems, acceptor_elems=acceptor_elems,
+            )
 
     mean_hb = np.mean(n_hbonds_arr)
     std_hb  = np.std(n_hbonds_arr)
@@ -184,10 +379,17 @@ def main():
     print("=" * 50)
 
     # 保存 CSV
-    np.savetxt('hbond.csv',
-               np.column_stack([np.arange(n_frames), n_hbonds_arr, hbonds_per_mol]),
-               header='frame,n_hbonds_total,hbonds_per_mol_or_total',
-               delimiter=',', comments='')
+    if HAS_PANDAS:
+        _pd.DataFrame({
+            'frame': np.arange(n_frames),
+            'n_hbonds_total': n_hbonds_arr,
+            'hbonds_per_mol_or_total': hbonds_per_mol,
+        }).to_csv('hbond.csv', index=False)
+    else:
+        np.savetxt('hbond.csv',
+                   np.column_stack([np.arange(n_frames), n_hbonds_arr, hbonds_per_mol]),
+                   header='frame,n_hbonds_total,hbonds_per_mol_or_total',
+                   delimiter=',', comments='')
     print("已保存：hbond.csv")
 
     # 绘图

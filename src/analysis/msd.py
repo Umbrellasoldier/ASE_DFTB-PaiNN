@@ -19,6 +19,18 @@ import argparse
 import os
 import sys
 
+try:
+    from tqdm import tqdm as _tqdm
+    HAS_TQDM = True
+except ImportError:
+    HAS_TQDM = False
+
+try:
+    import pandas as _pd
+    HAS_PANDAS = True
+except ImportError:
+    HAS_PANDAS = False
+
 _ana_dir = os.path.dirname(os.path.abspath(__file__))
 _src_dir = os.path.dirname(_ana_dir)
 sys.path.insert(0, _src_dir)
@@ -57,7 +69,7 @@ def unwrap_trajectory(atoms_list):
 
 def compute_msd(unwrapped, symbols, max_lag):
     """
-    计算各元素 MSD。
+    计算各元素 MSD（Wiener-Khinchin FFT 算法，O(N log N)）。
 
     参数：
         unwrapped : shape (n_frames, n_atoms, 3)
@@ -75,16 +87,36 @@ def compute_msd(unwrapped, symbols, max_lag):
     lags = np.arange(1, min(max_lag + 1, n_frames))
 
     # 原子索引按元素分组
-    elem_idx = {e: [i for i, s in enumerate(symbols) if s == e] for e in unique_elements}
+    elem_idx = {e: np.array([i for i, s in enumerate(symbols) if s == e])
+                for e in unique_elements}
 
-    msd_dict = {e: np.zeros(len(lags)) for e in unique_elements}
+    # 零填充长度：确保线性（非循环）自相关
+    n_fft = 2 * n_frames
 
-    for lag_i, lag in enumerate(lags):
-        for e in unique_elements:
-            idx = elem_idx[e]
-            # r(t+lag) - r(t)，对所有起始时间取平均
-            displ = unwrapped[lag:, idx, :] - unwrapped[:n_frames - lag, idx, :]
-            msd_dict[e][lag_i] = np.mean(np.sum(displ ** 2, axis=2))
+    msd_dict = {}
+    for e in unique_elements:
+        idx = elem_idx[e]
+        n_e = len(idx)
+        pos = unwrapped[:, idx, :]  # (n_frames, n_e, 3)
+
+        # --- FFT 自相关 C(m) = Σ_t pos(t)·pos(t+m) ---
+        pos_fft = np.fft.rfft(pos, n=n_fft, axis=0)        # (n_fft//2+1, n_e, 3)
+        power   = np.sum(np.abs(pos_fft) ** 2, axis=2)     # (n_fft//2+1, n_e)
+        acf_raw = np.fft.irfft(power, n=n_fft, axis=0)[:n_frames]  # (n_frames, n_e)
+        ACF = np.sum(acf_raw, axis=1)  # (n_frames,) 对原子求和
+
+        # --- S2 累积和 S2(m) = Σ_{t<N-m}(R²(t) + R²(t+m)) ---
+        R2    = np.sum(pos ** 2, axis=2)   # (n_frames, n_e)
+        R2sum = np.sum(R2, axis=1)          # (n_frames,)
+        cumR2 = np.cumsum(R2sum)
+
+        m_arr   = lags
+        fwd_sum = cumR2[n_frames - m_arr - 1]
+        bwd_sum = cumR2[n_frames - 1] - cumR2[m_arr - 1]
+        S2      = fwd_sum + bwd_sum
+
+        n_valid       = n_frames - m_arr
+        msd_dict[e]   = (S2 - 2.0 * ACF[m_arr]) / n_valid / n_e
 
     return lags, msd_dict
 
@@ -146,9 +178,14 @@ def main():
 
     # 保存 CSV
     elem_list = list(msd_dict.keys())
-    header = 'time(ps),' + ','.join(f'MSD_{e}(A^2)' for e in elem_list)
-    data_cols = [t_ps] + [msd_dict[e] for e in elem_list]
-    np.savetxt('msd.csv', np.column_stack(data_cols), header=header, delimiter=',', comments='')
+    if HAS_PANDAS:
+        df_data = {'time_ps': t_ps}
+        df_data.update({f'MSD_{e}_A2': msd_dict[e] for e in elem_list})
+        _pd.DataFrame(df_data).to_csv('msd.csv', index=False)
+    else:
+        header = 'time(ps),' + ','.join(f'MSD_{e}(A^2)' for e in elem_list)
+        data_cols = [t_ps] + [msd_dict[e] for e in elem_list]
+        np.savetxt('msd.csv', np.column_stack(data_cols), header=header, delimiter=',', comments='')
     print("已保存：msd.csv")
 
     # 绘图 + 扩散系数
