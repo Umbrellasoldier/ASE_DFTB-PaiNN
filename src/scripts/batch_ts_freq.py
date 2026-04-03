@@ -9,6 +9,7 @@
     python src/scripts/batch_ts_freq.py --start 0 --end 10          # 只处理前 10 个
     python src/scripts/batch_ts_freq.py --resume-batch output/20260326/20260326_120000_batch
     python src/scripts/batch_ts_freq.py --input-dir /path/to/xyz --pattern "mol_*.xyz"
+    python src/scripts/batch_ts_freq.py --retry-with-anderson       # 两轮策略
 
 注意：DFTB+ 必须从 src/ 目录运行（临时文件写入 cwd）。脚本已内置处理。
 """
@@ -49,6 +50,11 @@ import simulation.run_workflow as _wf_module
 
 # ── 辅助函数 ──────────────────────────────────────────────────────────────────
 
+# Mixer 常量
+MIXER_BROYDEN = None  # 使用 DFTB+ 默认 Broyden
+MIXER_ANDERSON = 'Anderson { History = 20 }'
+
+
 def _natural_key(path):
     """按文件名中的数字自然排序（gen_0 < gen_2 < gen_10）。"""
     name = os.path.basename(path)
@@ -73,6 +79,7 @@ def _write_summary_csv(batch_dir, results):
     csv_path = os.path.join(batch_dir, 'batch_summary.csv')
     fieldnames = [
         'name', 'status', 'workflow_dir',
+        'mixer_used',
         'ts_converged', 'ts_curvature', 'ts_steps',
         'freq_n_imaginary', 'freq_imaginary_cm1',
         'irc_forward_converged', 'irc_reverse_converged',
@@ -91,13 +98,17 @@ def _write_summary_csv(batch_dir, results):
     return csv_path
 
 
-def _process_molecule(xyz_file, name, batch_dir, stages, src_dir):
+def _process_molecule(xyz_file, name, batch_dir, stages, src_dir, mixer_value='__default__'):
     """
     在独立进程中处理单个分子的 TS→freq→IRC 工作流。
 
     设计为 joblib loky worker 的顶层可序列化函数：
     - 在 worker 进程内部重新 import 模块并应用 monkey-patch
     - 返回 result dict（含 status、elapsed_seconds 等字段）
+
+    Args:
+        mixer_value: DFTB mixer 设置。'__default__' 使用 config.py 中的值，
+                     None 使用 Broyden，字符串值直接使用。
 
     注意：os.chdir(src_dir) 在 worker 进程内安全（进程级 cwd 隔离）。
     """
@@ -113,6 +124,10 @@ def _process_molecule(xyz_file, name, batch_dir, stages, src_dir):
     import config as _cfg
     import simulation.run_workflow as _wf
     from simulation.calculators import create_output_dir as _orig_create, setup_environment
+
+    # 设置 mixer（在 worker 进程内）
+    if mixer_value != '__default__':
+        _cfg.DFTB_MIXER = mixer_value
 
     _current_name = [name]
 
@@ -133,6 +148,8 @@ def _process_molecule(xyz_file, name, batch_dir, stages, src_dir):
         elapsed = _time.time() - t0
         wf_dir = wf_status.get('workflow_dir', '')
         row = _extract_result_fields(name, xyz_file, wf_dir, wf_status, elapsed)
+        # 记录使用的 mixer
+        row['mixer_used'] = 'broyden' if _cfg.DFTB_MIXER is None else 'anderson'
     except Exception as e:
         elapsed = _time.time() - t0
         row = {
@@ -141,6 +158,7 @@ def _process_molecule(xyz_file, name, batch_dir, stages, src_dir):
             'workflow_dir': '',
             'elapsed_seconds': round(elapsed, 1),
             'error': str(e),
+            'mixer_used': 'broyden' if mixer_value is None else ('anderson' if mixer_value else 'default'),
         }
     finally:
         _wf.create_output_dir = _orig_create
@@ -237,6 +255,10 @@ def main():
         '--jobs', type=int, default=1, metavar='N',
         help='并行 worker 数（默认: 1 = 串行；-1 = 全部 CPU；并行模式不支持 --stop-on-error）',
     )
+    parser.add_argument(
+        '--retry-with-anderson', action='store_true',
+        help='三轮策略：第一轮 Broyden → 第二轮 Broyden 重试 → 第三轮 Anderson 重试',
+    )
     args = parser.parse_args()
 
     # ── 收集输入文件 ────────────────────────────────────────────────────────
@@ -298,27 +320,32 @@ def main():
     environment = setup_environment(echo=False)
 
     # ── 批量运行 ────────────────────────────────────────────────────────────
-    results_list = []
-    n_done = 0
-    n_failed = 0
     batch_t0 = time.time()
 
-    print(f'\n共 {total} 个结构，阶段：{" → ".join(args.stages)}\n{"="*60}')
+    def _run_serial_round(target_files, mixer_value, round_label):
+        """串行运行一轮批处理，返回 (results_list, n_done, n_failed)"""
+        results = []
+        done, failed = 0, 0
+        n_target = len(target_files)
 
-    if args.jobs == 1:
-        # ── 串行路径（支持 --stop-on-error 和逐条保存）─────────────────────
-        file_iter = _tqdm(files, desc='批量计算', unit='mol') if HAS_TQDM else files
+        # 设置 mixer（'__default__' 表示使用 config.py 中的原始值）
+        if mixer_value != '__default__':
+            config.DFTB_MIXER = mixer_value
+        current_mixer = config.DFTB_MIXER
+        mixer_name = 'Broyden' if current_mixer is None else 'Anderson'
+
+        file_iter = _tqdm(target_files, desc=round_label, unit='mol') if HAS_TQDM else target_files
         for i, xyz_file in enumerate(file_iter):
             name = os.path.splitext(os.path.basename(xyz_file))[0]
 
             prev = batch_status['results'].get(name, {})
             if prev.get('status') == 'completed':
-                print(f'[{i+1}/{total}] 跳过（已完成）: {name}')
-                results_list.append(prev)
-                n_done += 1
+                print(f'[{round_label} {i+1}/{n_target}] 跳过（已完成）: {name}')
+                results.append(prev)
+                done += 1
                 continue
 
-            print(f'\n[{i+1}/{total}] 开始: {name}')
+            print(f'\n[{round_label} {i+1}/{n_target}] 开始 ({mixer_name}): {name}')
             t0 = time.time()
             row = {'name': name, 'input_file': xyz_file}
 
@@ -329,22 +356,24 @@ def main():
                 elapsed = time.time() - t0
                 wf_dir = wf_status.get('workflow_dir', '')
                 row = _extract_result_fields(name, xyz_file, wf_dir, wf_status, elapsed)
+                row['mixer_used'] = 'broyden' if current_mixer is None else 'anderson'
                 if row['status'] == 'completed':
-                    n_done += 1
-                    print(f'[{i+1}/{total}] 完成 ✓ ({elapsed:.0f}s): {name}')
+                    done += 1
+                    print(f'[{round_label} {i+1}/{n_target}] 完成 ✓ ({elapsed:.0f}s): {name}')
                 else:
-                    n_failed += 1
-                    print(f'[{i+1}/{total}] 门控未通过 ({elapsed:.0f}s): {name}')
+                    failed += 1
+                    print(f'[{round_label} {i+1}/{n_target}] 门控未通过 ({elapsed:.0f}s): {name}')
             except Exception as e:
                 elapsed = time.time() - t0
-                n_failed += 1
+                failed += 1
                 row.update({
                     'status': 'error',
                     'workflow_dir': '',
                     'elapsed_seconds': round(elapsed, 1),
                     'error': str(e),
+                    'mixer_used': 'broyden' if current_mixer is None else 'anderson',
                 })
-                print(f'[{i+1}/{total}] 错误 ({elapsed:.0f}s): {name}')
+                print(f'[{round_label} {i+1}/{n_target}] 错误 ({elapsed:.0f}s): {name}')
                 print(f'  {e}')
                 if args.stop_on_error:
                     batch_status['results'][name] = row
@@ -352,45 +381,133 @@ def main():
                     _wf_module.create_output_dir = _orig_create
                     sys.exit(1)
 
-            results_list.append(row)
+            results.append(row)
             batch_status['results'][name] = row
             _save_batch_status(status_path, batch_status)
 
-    else:
-        # ── 并行路径（joblib loky，进程级隔离）──────────────────────────────
+        return results, done, failed
+
+    def _run_parallel_round(target_files, mixer_value, round_label):
+        """并行运行一轮批处理，返回 (results_list, n_done, n_failed)"""
         from joblib import Parallel, delayed
+
+        results = []
+        done, failed = 0, 0
+        mixer_name = 'Broyden' if mixer_value is None else 'Anderson'
 
         # 过滤已完成
         already_done = [(os.path.splitext(os.path.basename(f))[0], f)
-                        for f in files
+                        for f in target_files
                         if batch_status['results'].get(
                             os.path.splitext(os.path.basename(f))[0], {}
                         ).get('status') == 'completed']
         pending = [(os.path.splitext(os.path.basename(f))[0], f)
-                   for f in files
+                   for f in target_files
                    if os.path.splitext(os.path.basename(f))[0] not in
                    {n for n, _ in already_done}]
 
         for name, xyz_file in already_done:
-            results_list.append(batch_status['results'][name])
-            n_done += 1
+            results.append(batch_status['results'][name])
+            done += 1
             print(f'跳过（已完成）: {name}')
 
         if pending:
             n_pending = len(pending)
-            print(f'\n并行处理 {n_pending} 个结构（jobs={args.jobs}）...')
+            print(f'\n{round_label}：并行处理 {n_pending} 个结构（{mixer_name}, jobs={args.jobs}）...')
             raw = Parallel(n_jobs=args.jobs, backend='loky', verbose=5)(
-                delayed(_process_molecule)(xyz_file, name, batch_dir, args.stages, _src_dir)
+                delayed(_process_molecule)(xyz_file, name, batch_dir, args.stages, _src_dir, mixer_value)
                 for name, xyz_file in pending
             )
             for row in raw:
-                results_list.append(row)
+                results.append(row)
                 batch_status['results'][row['name']] = row
                 if row.get('status') == 'completed':
-                    n_done += 1
+                    done += 1
                 else:
-                    n_failed += 1
+                    failed += 1
             _save_batch_status(status_path, batch_status)
+
+        return results, done, failed
+
+    # ── 执行批处理 ──────────────────────────────────────────────────────────
+    results_list = []
+    n_done = 0
+    n_failed = 0
+
+    def _get_failed_files(file_list):
+        """从文件列表中筛选出失败的结构"""
+        return [f for f in file_list
+                if batch_status['results'].get(
+                    os.path.splitext(os.path.basename(f))[0], {}
+                ).get('status') != 'completed']
+
+    def _update_results(results_list, new_results):
+        """用新结果更新 results_list 中对应的条目"""
+        new_dict = {r['name']: r for r in new_results}
+        return [new_dict.get(r['name'], r) for r in results_list]
+
+    if args.retry_with_anderson:
+        # ── 三轮策略 ────────────────────────────────────────────────────────
+        print(f'\n共 {total} 个结构，阶段：{" → ".join(args.stages)}')
+        print(f'策略：三轮（第一轮 Broyden → 第二轮 Broyden 重试 → 第三轮 Anderson 重试）')
+        print(f'{"="*60}')
+
+        # 第一轮：Broyden
+        print(f'\n第一轮：使用默认 Broyden mixer')
+        print(f'{"-"*60}')
+        if args.jobs == 1:
+            r1, d1, f1 = _run_serial_round(files, MIXER_BROYDEN, '第一轮')
+        else:
+            r1, d1, f1 = _run_parallel_round(files, MIXER_BROYDEN, '第一轮')
+        results_list.extend(r1)
+        print(f'\n第一轮完成：成功 {d1}，失败 {f1}')
+
+        # 收集失败结构
+        failed_files_1 = _get_failed_files(files)
+        d2, f2, d3, f3 = 0, 0, 0, 0
+
+        if failed_files_1:
+            # 第二轮：Broyden 再试一次
+            print(f'\n第二轮：使用 Broyden mixer 重试 {len(failed_files_1)} 个失败结构')
+            print(f'{"-"*60}')
+            if args.jobs == 1:
+                r2, d2, f2 = _run_serial_round(failed_files_1, MIXER_BROYDEN, '第二轮')
+            else:
+                r2, d2, f2 = _run_parallel_round(failed_files_1, MIXER_BROYDEN, '第二轮')
+            results_list = _update_results(results_list, r2)
+            print(f'\n第二轮完成：成功 {d2}，仍失败 {f2}')
+
+            # 收集仍然失败的结构
+            failed_files_2 = _get_failed_files(failed_files_1)
+
+            if failed_files_2:
+                # 第三轮：Anderson
+                print(f'\n第三轮：使用 Anderson mixer 重试 {len(failed_files_2)} 个失败结构')
+                print(f'{"-"*60}')
+                if args.jobs == 1:
+                    r3, d3, f3 = _run_serial_round(failed_files_2, MIXER_ANDERSON, '第三轮')
+                else:
+                    r3, d3, f3 = _run_parallel_round(failed_files_2, MIXER_ANDERSON, '第三轮')
+                results_list = _update_results(results_list, r3)
+                print(f'\n第三轮完成：成功 {d3}，仍失败 {f3}')
+
+        n_done = d1 + d2 + d3
+        n_failed = f3 if failed_files_1 else f1
+        print(f'\n汇总：')
+        print(f'  第一轮成功: {d1}')
+        if failed_files_1:
+            print(f'  第二轮恢复: {d2}')
+            if failed_files_2:
+                print(f'  第三轮恢复: {d3}')
+
+    else:
+        # ── 单轮策略（原逻辑）────────────────────────────────────────────────
+        print(f'\n共 {total} 个结构，阶段：{" → ".join(args.stages)}\n{"="*60}')
+
+        if args.jobs == 1:
+            results_list, n_done, n_failed = _run_serial_round(files, '__default__', '批量计算')
+        else:
+            results_list, n_done, n_failed = _run_parallel_round(files, '__default__', '批量计算')
 
     # ── 恢复原函数（仅串行路径需要，并行路径在 worker 内部已恢复）────────────
     _wf_module.create_output_dir = _orig_create

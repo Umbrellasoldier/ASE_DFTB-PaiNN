@@ -36,6 +36,7 @@ python simulation/run_workflow.py [--resume-dir DIR]
 python src/scripts/batch_ts_freq.py [--stages ts freq irc] [--start N] [--end N]
 python src/scripts/batch_ts_freq.py --resume-batch output/YYYYMMDD/YYYYMMDD_HHMMSS_batch
 python src/scripts/batch_ts_freq.py --input-dir /path/to/xyz --pattern "mol_*.xyz"
+python src/scripts/batch_ts_freq.py --retry-with-anderson  # 三轮策略：Broyden → Broyden重试 → Anderson
 
 # Run analysis (from src/ directory)
 python analysis/analyze.py nve <log> [--skip N]
@@ -57,7 +58,7 @@ python analysis/irc.py <irc_energies.csv> [--output-dir DIR]
 ## Architecture
 
 ### `src/config/config.py` — Single Source of Truth
-All simulation parameters, paths, physical constants, and analysis settings live here. Exported via `from .config import *` in `__init__.py`. Key global switches: `USE_PAINN` (True=hybrid, False=pure DFTB3+D3), `SYSTEM_PERIODIC` (True=PBC+Ewald, False=vacuum).
+All simulation parameters, paths, physical constants, and analysis settings live here. Exported via `from .config import *` in `__init__.py`. Key global switches: `USE_PAINN` (True=hybrid, False=pure DFTB3+D3), `SYSTEM_PERIODIC` (True=PBC+Ewald, False=vacuum), `DFTB_MIXER` (None=default Broyden, or `'Anderson { History = 20 }'` for SCC convergence issues).
 
 The 3ob-3-1 parameter set supports 15 elements: H, C, N, O, S, F, P, Cl, Br, I, Na, K, Ca, Mg, Zn. `calculators.py` dynamically builds DFTB+ `MaxAngularMomentum` and `HubbardDerivs` blocks based on which elements are actually present in the structure.
 
@@ -76,7 +77,7 @@ Each analysis tool is a standalone CLI script that reads trajectory or log files
 - **`irc.py`**: Plots IRC energy profile from `irc_energies.csv` output of `run_irc.py`.
 
 ### `src/scripts/` — Batch Utilities
-- **`batch_ts_freq.py`**: Batch TS→freq→IRC workflow over a directory of `gen_*.xyz` files. Handles natural-sort ordering, per-structure subdirectories under a single timestamped batch directory, resume support (`--resume-batch`), and a summary CSV. Internally changes cwd to `src/` before each run to satisfy DFTB+ temp-file requirements.
+- **`batch_ts_freq.py`**: Batch TS→freq→IRC workflow over a directory of `gen_*.xyz` files. Handles natural-sort ordering, per-structure subdirectories under a single timestamped batch directory, resume support (`--resume-batch`), and a summary CSV. Internally changes cwd to `src/` before each run to satisfy DFTB+ temp-file requirements. Supports `--retry-with-anderson` for three-round SCC convergence strategy (Broyden → Broyden retry → Anderson).
 
 ### Log Formats (parsed by `analyze.py`)
 ```

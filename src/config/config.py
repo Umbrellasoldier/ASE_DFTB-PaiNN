@@ -596,6 +596,9 @@ SS_SKIP_FRAMES = 100
 # True = 仅 Cα 原子（需 PDB 拓扑确认位置），False = N+CA+C+O 四原子骨架
 RMSD_BACKBONE_ONLY = True
 
+# True = 仅重原子（非H），False = 所有原子（含H）
+RMSD_HEAVY_ONLY = True
+
 
 if __name__ == '__main__':
     print('配置加载正常')
