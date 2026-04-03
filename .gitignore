@@ -242,3 +242,24 @@ TMP_project_name*
 PREFIX.out
 
 # End of https://www.toptal.com/developers/gitignore/api/python,linux,visualstudiocode
+
+# Candidate system research docs (local only)
+docs/candidate_systems/
+
+# Data files and temporary outputs
+structure/*.pkl
+structure/*.zip
+structure/xyz_*/
+structure/tmp/
+structure/*.csv
+structure/*.png
+
+# Temporary DFTB+ files
+dftb_in.hsd
+velocities.txt
+
+# PDF papers
+*.pdf
+
+# Codex config
+.codex
