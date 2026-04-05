@@ -1,0 +1,25 @@
+# ase_painn — Python dependencies
+# Install: pip install -r requirements.txt
+#
+# Note: DFTB+ executable must be installed separately (via conda-forge or source).
+# See environment.yml for full conda-based setup including DFTB+.
+
+# === Core (always required) ===
+numpy>=2.0
+ase>=3.27.0
+torch>=2.0                    # CPU-only: pip install torch --index-url https://download.pytorch.org/whl/cpu
+dftd3>=1.2.0                  # Python bindings for DFT-D3 dispersion correction
+
+# === Optional but recommended ===
+joblib>=1.0                   # parallel workers (--jobs N); falls back to serial without it
+tqdm>=4.0                     # progress bar; gracefully degraded without it
+
+# === Required only if USE_PAINN=True (delta ML correction) ===
+schnetpack>=2.1.0
+torch-geometric>=2.0
+pytorch-lightning>=2.0
+
+# === Development / testing ===
+pytest>=9.0
+scipy>=1.15
+matplotlib>=3.10

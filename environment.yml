@@ -1,0 +1,34 @@
+# ase_painn — Full conda environment
+#
+# One-step setup:
+#   conda env create -f environment.yml
+#   conda activate ase_painn
+#
+# DFTB+ is installed from conda-forge; no manual compilation needed.
+# After creating the environment, download the 3ob-3-1 parameter set
+# and update paths in src/config/config.py (see docs/batch_dataset_gen_guide.md).
+
+name: ase_painn
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - numpy>=2.0
+  - scipy>=1.15
+  - matplotlib>=3.10
+  - pandas>=2.0
+  - joblib>=1.0
+  - pyyaml>=6.0
+  - networkx>=3.0
+  - dftbplus>=20.2               # DFTB+ executable (conda-forge)
+  - pytest>=9.0
+  - pip
+  - pip:
+    - ase>=3.27.0
+    - torch>=2.0                 # CPU-only; for GPU see https://pytorch.org/
+    - dftd3>=1.2.0
+    - schnetpack>=2.1.0
+    - torch-geometric>=2.0
+    - pytorch-lightning>=2.0
+    - tqdm>=4.0

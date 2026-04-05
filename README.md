@@ -21,6 +21,7 @@
   - [4.8 频率计算](#48-频率计算simulationrun_freqpy)
   - [4.9 过渡态搜索](#49-过渡态搜索simulationrun_tspy)
   - [4.10 内禀反应坐标](#410-内禀反应坐标simulationrun_ircpy)
+  - [4.11 批量数据集生成](#411-批量数据集生成scriptsbatch_dataset_genpy)
 - [5. 后处理分析](#5-后处理分析)
   - [5.1 能量 / 温度 / 压强统计](#51-能量--温度--压强统计analysisanalyzepy)
   - [5.2 径向分布函数](#52-径向分布函数analysisrdfpy)
@@ -563,6 +564,31 @@ RESTART_FROM = None
 
 ---
 
+### 4.11 批量数据集生成（`scripts/batch_dataset_gen.py`）
+
+批量执行 DFTB3+D3 单点计算，为 delta-MLFF 模型生成训练数据。输出 SchNetPack 兼容的 ASE `.db` 文件（字段：`energy_low`、`forces_low`）和/或 extended XYZ。
+
+| 输入模式 | 参数 | 说明 |
+|---------|------|------|
+| XYZ 目录 | `--input-dir DIR` | 逐文件读取（自然排序） |
+| ASE 轨迹 | `--input-traj FILE` | 读取所有帧 |
+| PyG PKL | `--input-pkl FILE` | 读取 `samples_all.pkl` |
+
+```bash
+# 基本用法
+python src/scripts/batch_dataset_gen.py --input-dir xyz_output/ --jobs 6
+
+# 输出 db + extxyz 双格式
+python src/scripts/batch_dataset_gen.py --input-dir xyz_output/ --format db+extxyz
+
+# 续跑中断的批次
+python src/scripts/batch_dataset_gen.py --resume-batch output/.../dataset --retry-errors
+```
+
+支持 joblib 并行、断点续跑、Anderson mixer 回退。详细使用方法见 [`docs/batch_dataset_gen_guide.md`](docs/batch_dataset_gen_guide.md)。
+
+---
+
 ## 5. 后处理分析
 
 所有工具在 `src/` 目录下运行，输出到独立带时间戳目录。
@@ -818,6 +844,10 @@ ase_painn/
 │   │   ├── run_ts.py               ← 过渡态搜索（Dimer 方法）
 │   │   ├── run_irc.py              ← IRC 追踪（质量加权最速下降法）
 │   │   └── run_workflow.py
+│   ├── scripts/
+│   │   ├── batch_ts_freq.py        ← 批量 TS→Freq→IRC 工作流
+│   │   ├── batch_conformer_ts.py   ← 多构象 TS 搜索（早停策略）
+│   │   └── batch_dataset_gen.py    ← 批量 DFTB3+D3 单点（训练数据生成）
 │   └── analysis/
 │       ├── analyze.py
 │       ├── rdf.py

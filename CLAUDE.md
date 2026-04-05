@@ -44,6 +44,14 @@ python src/scripts/batch_ts_freq.py --retry-with-anderson  # 三轮策略：Broy
 python src/scripts/batch_conformer_ts.py                    # 自动并行，早停策略
 python src/scripts/batch_conformer_ts.py --samples 0-10 --max-conformers 5 --jobs 8
 
+# Dataset generation (batch DFTB3+D3 single-point → SchNetPack .db)
+python src/scripts/batch_dataset_gen.py --input-dir xyz_output/             # XYZ 目录
+python src/scripts/batch_dataset_gen.py --input-pkl structure/samples_all.pkl  # PKL 文件
+python src/scripts/batch_dataset_gen.py --input-traj trajectory.traj --start 0 --end 100
+python src/scripts/batch_dataset_gen.py --input-dir xyz/ --format db+extxyz --jobs 6
+python src/scripts/batch_dataset_gen.py --resume-batch output/.../dataset   # 续跑
+python src/scripts/batch_dataset_gen.py --resume-batch output/.../dataset --retry-errors
+
 # Batch output structure
 # output/YYYYMMDD/YYYYMMDD_HHMMSS_batch/batch_summary.csv    — one row per structure
 # output/YYYYMMDD/YYYYMMDD_HHMMSS_batch/batch_status.json    — timing, config, resume state
@@ -99,6 +107,7 @@ Each analysis tool is a standalone CLI script that reads trajectory or log files
 ### `src/scripts/` — Batch Utilities
 - **`batch_ts_freq.py`**: Batch TS→freq→IRC workflow over a directory of `gen_*.xyz` files. Handles natural-sort ordering, per-structure subdirectories under a single timestamped batch directory, resume support (`--resume-batch`), and a summary CSV. Internally changes cwd to `src/` before each run to satisfy DFTB+ temp-file requirements. Supports `--retry-with-anderson` for three-round SCC convergence strategy (Broyden → Broyden retry → Anderson).
 - **`batch_conformer_ts.py`**: Processes conformers from `samples_all.pkl` with early stopping strategy. For each sample, tests conformers sequentially until finding a valid first-order TS (converged + exactly 1 imaginary frequency), then skips remaining conformers. Supports automatic sample-level parallelism (default: CPU cores / 3, max 16 workers). Progress bar via tqdm. Output: one row per sample in `batch_summary.csv` showing which conformer succeeded.
+- **`batch_dataset_gen.py`**: Batch DFTB3+D3 single-point calculations for generating delta-MLFF training data. Three input modes: XYZ directory, ASE trajectory, PyG PKL. Outputs SchNetPack-compatible ASE `.db` (fields: `energy_low`, `forces_low`) and/or extended XYZ. Supports joblib parallelism, resume (`--resume-batch`), retry (`--retry-errors`), and Anderson mixer fallback. See `docs/batch_dataset_gen_guide.md` for full usage.
 
 ### Log Formats (parsed by `analyze.py`)
 ```

@@ -258,3 +258,7 @@ velocities.txt
 
 # Codex config
 .codex
+
+# AI agent project instructions
+CLAUDE.md
+AGENTS.md
