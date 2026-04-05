@@ -246,13 +246,8 @@ PREFIX.out
 # Candidate system research docs (local only)
 docs/candidate_systems/
 
-# Data files and temporary outputs
-structure/*.pkl
-structure/*.zip
-structure/xyz_*/
-structure/tmp/
-structure/*.csv
-structure/*.png
+# Structure data directory (large binary/geometry files)
+structure/
 
 # Temporary DFTB+ files
 dftb_in.hsd

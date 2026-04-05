@@ -11,6 +11,9 @@ Delta-learning MD simulation framework combining semi-empirical DFTB3+D3 (via DF
 ## Common Commands
 
 ```bash
+# Activate environment (required before any command)
+conda activate ase_painn
+
 # Run tests (from repo root)
 pytest                    # all tests
 pytest tests/simulation/  # simulation tests only
@@ -38,6 +41,19 @@ python src/scripts/batch_ts_freq.py --resume-batch output/YYYYMMDD/YYYYMMDD_HHMM
 python src/scripts/batch_ts_freq.py --input-dir /path/to/xyz --pattern "mol_*.xyz"
 python src/scripts/batch_ts_freq.py --retry-with-anderson  # 三轮策略：Broyden → Broyden重试 → Anderson
 
+python src/scripts/batch_conformer_ts.py                    # 自动并行，早停策略
+python src/scripts/batch_conformer_ts.py --samples 0-10 --max-conformers 5 --jobs 8
+
+# Batch output structure
+# output/YYYYMMDD/YYYYMMDD_HHMMSS_batch/batch_summary.csv    — one row per structure
+# output/YYYYMMDD/YYYYMMDD_HHMMSS_batch/batch_status.json    — timing, config, resume state
+# output/YYYYMMDD/YYYYMMDD_HHMMSS_batch/analysis_report.md   — manually generated analysis
+
+# Monitor running batch
+# ps aux | grep batch                                          — check if batch process is alive
+# wc -l output/.../batch_summary.csv                           — count completed samples
+# tail -f output/.../sample_NNNN/.../run_ts.log                — watch active workflow
+
 # Run analysis (from src/ directory)
 python analysis/analyze.py nve <log> [--skip N]
 python analysis/analyze.py nvt <log> [--skip N]
@@ -63,10 +79,14 @@ All simulation parameters, paths, physical constants, and analysis settings live
 The 3ob-3-1 parameter set supports 15 elements: H, C, N, O, S, F, P, Cl, Br, I, Na, K, Ca, Mg, Zn. `calculators.py` dynamically builds DFTB+ `MaxAngularMomentum` and `HubbardDerivs` blocks based on which elements are actually present in the structure.
 
 ### `src/simulation/` — MD Engines
-- **`calculators.py`**: Factory functions for DFTB+, PaiNN, and hybrid (SumCalculator) calculators. Also provides `prepare_md_start()` which unifies three startup modes (fresh/restart/handoff), checkpoint save/load, output directory creation, and a `working_directory()` context manager for DFTB+ temp file isolation.
-- **`run_*.py`**: One module per ensemble (minimize, nve, nvt, npt, anneal). Each exposes a `run_<stage>_stage()` entry point and a `main()` with argparse CLI.
-- **`run_workflow.py`**: Orchestrates sequential stage execution with automatic inter-stage handoff and gate-based quality control. Stage order is validated — must follow `_STAGE_ORDER = ['minimize', 'ts', 'freq', 'irc', 'nve', 'nvt', 'npt']`. Non-MD stages (`minimize`, `ts`, `freq`, `irc`) always start fresh, require no checkpoint, and use the 4-argument call signature. TS and IRC produce `structure_file` (participate in handoff); freq does not (transparent bypass). In workflow mode, IRC automatically inherits the Dimer eigenmode log from the preceding `ts` stage.
-- **`settings.py`**: Auto-generates `run_settings.txt` and `run_settings.json` snapshots per run for reproducibility. Workflow state tracked in `workflow_status.json` for resume support.
+- **`calculators.py`**: Factory functions for DFTB+, PaiNN, and hybrid (SumCalculator) calculators. Calculator stack: `Dftb(SCC, ThirdOrder, HubbardDerivs, MaxAngularMomentum)` → wrapped in `DFTD3(damping='bj')` → if `USE_PAINN`: `SumCalculator([dftb_d3, SpkCalculator(PaiNN)])`. Also provides `prepare_md_start()` which unifies three startup modes (fresh/restart/handoff) and returns `{'start_mode', 'restart_step', 'handoff_source_step', 'source_checkpoint'}`. Other utilities: checkpoint save/load, output directory creation, `working_directory()` context manager for DFTB+ temp file isolation, and `resolve_path()` for finding files across multiple base directories.
+- **`run_*.py`**: One module per ensemble/task (minimize, nve, nvt, npt, anneal, freq, ts, irc). Each exposes a `run_<stage>_stage()` entry point and a `main()` with argparse CLI.
+- **`run_workflow.py`**: Orchestrates sequential stage execution with automatic inter-stage handoff and gate-based quality control. Stage order is validated — must follow `_STAGE_ORDER = ['minimize', 'ts', 'freq', 'irc', 'nve', 'nvt', 'npt']`. Default `WORKFLOW_STAGES = ['ts', 'freq', 'irc']` (not the full pipeline). Two call signatures:
+  - **Non-MD stages** (minimize, ts, freq, irc): `run_<stage>_stage(input_file, output_dir, show_guidance, environment)` — always start fresh, no checkpoint.
+  - **MD stages** (nve, nvt, npt): adds `restart_from`, `handoff_from`, `checkpoint_file` (7-arg signature) — support restart/handoff.
+  
+  TS and IRC produce `structure_file` (participate in handoff); freq does not (transparent bypass). IRC automatically inherits the Dimer eigenmode log from the preceding `ts` stage. Quality gates run after each stage — see Key Design Decisions for gate criteria.
+- **`settings.py`**: Reproducibility layer. Key API: `managed_settings_snapshot()` context manager auto-tracks timing and success/failure, `collect_environment_summary()` captures Python/DFTB+/PaiNN paths and thread counts. Writes `run_settings.txt` + `run_settings.json` per run. Workflow state tracked in `workflow_status.json` for resume support.
 
 ### `src/analysis/` — Post-Processing
 Each analysis tool is a standalone CLI script that reads trajectory or log files and produces CSV + PNG output in timestamped directories:
@@ -78,6 +98,7 @@ Each analysis tool is a standalone CLI script that reads trajectory or log files
 
 ### `src/scripts/` — Batch Utilities
 - **`batch_ts_freq.py`**: Batch TS→freq→IRC workflow over a directory of `gen_*.xyz` files. Handles natural-sort ordering, per-structure subdirectories under a single timestamped batch directory, resume support (`--resume-batch`), and a summary CSV. Internally changes cwd to `src/` before each run to satisfy DFTB+ temp-file requirements. Supports `--retry-with-anderson` for three-round SCC convergence strategy (Broyden → Broyden retry → Anderson).
+- **`batch_conformer_ts.py`**: Processes conformers from `samples_all.pkl` with early stopping strategy. For each sample, tests conformers sequentially until finding a valid first-order TS (converged + exactly 1 imaginary frequency), then skips remaining conformers. Supports automatic sample-level parallelism (default: CPU cores / 3, max 16 workers). Progress bar via tqdm. Output: one row per sample in `batch_summary.csv` showing which conformer succeeded.
 
 ### Log Formats (parsed by `analyze.py`)
 ```
@@ -95,27 +116,47 @@ from simulation.calculators import create_hybrid_calculator
 ```
 
 ### Test Suite
-Tests live in `tests/` (configured in `pytest.ini`). `conftest.py` adds both `src/` and `src/analysis/` to sys.path, sets `MPLBACKEND=Agg`, and provides fixtures (`sample_atoms`, `fixtures_dir`). Tests mock heavy dependencies (DFTB+, PaiNN) for fast unit testing — test files in `tests/fixtures/`.
+Tests live in `tests/` (configured in `pytest.ini`). `conftest.py` adds both `src/` and `src/analysis/` to sys.path, sets `MPLBACKEND=Agg`, and provides fixtures (`sample_atoms` = H₂ with PBC+velocities, `fixtures_dir` → `tests/fixtures/`). Tests mock heavy dependencies (DFTB+, PaiNN) via monkeypatching (fake `Dftb`, `DFTD3`, `SpkCalculator`, `torch`) for fast unit testing — never invoke real executables. No coverage threshold configured. Test files in `tests/fixtures/` include sample NVE/NVT/NPT logs and PDB topology.
 
 ### Legacy Scripts
 `test_minimize/` and `test_dynamic/` contain historical validation scripts — preserved but not maintained. Do not modify these.
 
+### `docs/` — Research Documentation
+Candidate system survey documents and literature reviews. Reference material only — not part of the simulation framework.
+
 ## Key Design Decisions
 
 - **Checkpoint/handoff system**: `save_checkpoint()` persists positions/velocities/cell as pickle. `RESTART_FROM` resumes same-stage; `*_HANDOFF_FROM` passes state between stages. Do not mix these — `RESTART_FROM` is only for same-stage restart.
-- **Output isolation**: Every run creates a timestamped directory under `output/YYYYMMDD/` (`YYYYMMDD_HHMMSS_<task>/`).
+- **Output isolation**: Every run creates a timestamped directory under `output/YYYYMMDD/` (`YYYYMMDD_HHMMSS_<task>/`). The `output/` directory and common MD file types (`*.xyz`, `*.traj`, `*.log`, `*.out`) are git-ignored.
 - **NPT is experimental**: The PaiNN delta model lacks stress tensor training. Its garbage stress output is summed with DFTB stress in SumCalculator, causing pressure sign inversion and thermal explosion. NPT requires a stress-trained model to be production-ready.
-- **Working directory matters**: DFTB+ writes temporary `.hsd`/`.out` files to the process cwd. The `working_directory()` context manager in `calculators.py` ensures these land in the output directory, not the repo root.
+- **Workflow quality gates**: Each stage has a pass/fail gate evaluated before proceeding: `minimize` → output file exists; `ts` → converged + negative curvature + structure exists; `freq` → imaginary modes ≤ `WORKFLOW_FREQ_MAX_IMAGINARY_MODES` (default 1); `irc` → both directions converged; `nve` → R=std(Etot)/std(Ekin) < `WORKFLOW_NVE_MAX_R` (1e-3); `nvt` → temp deviation < `WORKFLOW_NVT_MAX_TEMP_DEVIATION_RATIO` (10%). Gate thresholds are configurable in `config.py`.
+- **Working directory matters**: DFTB+ writes temp files to cwd. Simulation scripts must run from `src/`; batch scripts handle this internally. The `working_directory()` context manager in `calculators.py` redirects temp files to the output directory.
+- **Config contains machine-specific paths**: `src/config/config.py` has absolute paths for DFTB+, parameter sets, and PaiNN models. Avoid committing casual local edits to these paths.
+- **SCC convergence fallback**: `DFTB_MIXER` (default `None` = Broyden) can be set to `'Anderson { History = 20 }'` for systems with SCC convergence issues. `batch_ts_freq.py --retry-with-anderson` implements a three-round strategy: Broyden → Broyden retry → Anderson.
+- **Batch parallelism**: On 24-core nodes (2×12 Xeon E5-2680v3) with `OMP_NUM_THREADS=4`, use `--jobs 6` (6×4=24 threads = physical cores). Do NOT use `--jobs 16` — causes 2.7× thread oversubscription and severe performance degradation (~5× slower per workflow).
+- **PyG version workaround**: `samples_all.pkl` was saved with an older PyTorch Geometric version. Access attributes via `data[i].__dict__['pos']` instead of `data[i].pos` to avoid "created by older version of PyG" RuntimeError. The `idx` field in each sample maps to the original `gen_NNNN` numbering; sequential `sample_NNNN` indices diverge from `idx` after gaps in the original sequence.
 
-## Documentation Guidelines
+## Coding Style
 
-- When writing README or documentation text, avoid unsubstantiated claims, speculative language, or overconfident assertions (e.g., 'systematic bias', 'linear scaling') unless directly supported by data in the repository.
-- When asked to update or edit README.md, focus on accuracy and objectivity. Cross-check claims against actual output data and config files in the repository before writing.
+Use 4-space indentation, module docstrings, and `snake_case` for modules, functions, and variables. Reserve `UPPER_SNAKE_CASE` for constants in `src/config/config.py`. Keep runnable stage scripts named `run_<stage>.py`. No formatter or linter config is checked in — match surrounding style. Commit messages use short imperative subjects scoped to one feature or module (e.g., `Add harmonic frequency calculation and workflow integration`).
 
-## Environment
+## Documentation & Writing Guidelines
 
-Primary languages: Python for code, Markdown for documentation. Project uses DFTB+ for simulations. Environment is CentOS 8 (HPC). Use `wkhtmltopdf` for PDF generation (weasyprint and Playwright are not available).
+- When writing README or documentation, avoid unsubstantiated claims or speculative language unless directly supported by data in the repository. Cross-check claims against actual output data and config files before writing. If uncertain, use hedging language.
+- Do not add references to models, methods, or components unless they are explicitly present in the codebase or requested by the user.
+- When researching literature or DOIs, always verify each DOI resolves correctly before including it. Never fabricate or guess DOIs.
 
-## Dependencies
+## Environment & Dependencies
 
-Python environment: conda `ase_painn`. Key packages: ASE, DFTB+, SchNetPack, PyTorch, NumPy, Matplotlib, SciPy, pytest.
+- CentOS 8 (HPC), Python via conda `ase_painn`. Key packages: ASE, DFTB+, SchNetPack, PyTorch, NumPy, Matplotlib, SciPy, pytest.
+- No `Makefile` or `pyproject.toml` — use direct `python` and `pytest` commands.
+- Use `wkhtmltopdf` for PDF generation (weasyprint and Playwright are not available).
+- `AGENTS.md` in repo root mirrors a subset of these conventions for other AI tools.
+
+## Project Context
+
+- This project uses the full 3ob DFTB parameter set. Do not restrict or hardcode element lists unless explicitly told to. Always check existing config files for the actual supported elements.
+
+## Workflow Preferences
+
+- When a task involves both planning and execution (e.g., benchmarks, restructuring), prioritize executing at least a minimal working version rather than only producing plans. Ask the user before spending extensive time in plan mode.
