@@ -262,3 +262,7 @@ velocities.txt
 # AI agent project instructions
 CLAUDE.md
 AGENTS.md
+
+# Legacy validation scripts
+test_dynamic/
+test_minimize/
