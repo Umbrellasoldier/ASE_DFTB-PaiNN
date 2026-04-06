@@ -24,7 +24,7 @@
 ```bash
 # 克隆仓库
 git clone <repo_url>
-cd ase_painn
+cd ASE_DFTB-PaiNN
 
 # 创建 conda 环境（含 DFTB+ 可执行文件）
 conda env create -f environment.yml

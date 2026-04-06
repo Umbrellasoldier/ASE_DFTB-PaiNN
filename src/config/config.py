@@ -67,7 +67,7 @@ DFTB_MAX_SCC_ITERATIONS = 1000
 # SCC Mixer（可选，None 使用 DFTB+ 默认 Broyden）
 # Anderson 可抑制电荷振荡，测试表明对批次失败结构收敛率 65.9%（138 中 91 个）
 # 设为 None 禁用自定义 mixer，使用默认值
-DFTB_MIXER = 'Anderson { History = 20 }'  # 或 None
+DFTB_MIXER = None  # 或 'Anderson { History = 20 }'
 
 # 是否开启完整第三阶修正（标准 DFTB3）
 DFTB_THIRD_ORDER_FULL = 'Yes'
