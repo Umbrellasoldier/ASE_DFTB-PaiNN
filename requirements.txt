@@ -1,14 +1,16 @@
 # ase_painn — Python dependencies
 # Install: pip install -r requirements.txt
 #
-# Note: DFTB+ executable must be installed separately (via conda-forge or source).
-# See environment.yml for full conda-based setup including DFTB+.
+# Note: DFTB+ and dftd3 CLI executables must be installed separately:
+#   conda install -c conda-forge dftbplus=20.2.1 simple-dftd3
+#   + download original Grimme dftd3 CLI from https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3
+# See environment.yml and docs/batch_dataset_gen_guide.md for details.
 
 # === Core (always required) ===
 numpy>=2.0
 ase>=3.27.0
 torch>=2.0                    # CPU-only: pip install torch --index-url https://download.pytorch.org/whl/cpu
-dftd3>=1.2.0                  # Python bindings for DFT-D3 dispersion correction
+dftd3>=1.2.0                  # Python bindings for DFT-D3 (CLI executable from conda: simple-dftd3)
 
 # === Optional but recommended ===
 joblib>=1.0                   # parallel workers (--jobs N); falls back to serial without it

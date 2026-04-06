@@ -42,8 +42,8 @@ python src/scripts/batch_dataset_gen.py --help
 conda create -n ase_painn python=3.10
 conda activate ase_painn
 
-# 安装 DFTB+（从 conda-forge）
-conda install -c conda-forge dftbplus
+# 安装 DFTB+（指定兼容 CentOS 8 的版本）
+conda install -c conda-forge dftbplus=20.2.1 simple-dftd3
 
 # 安装 Python 包
 pip install -r requirements.txt
@@ -52,14 +52,36 @@ pip install -r requirements.txt
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
+### 安装原始 dftd3 CLI（必需）
+
+ASE 的 `DFTD3` calculator 需要 Grimme 实验室的原始 Fortran `dftd3` 命令行程序。这个程序**不在** conda 或 pip 包中，需要单独安装：
+
+1. 从 [Grimme 实验室网站](https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3) 下载 `dftd3` 程序
+2. 将可执行文件放到 conda 环境的 bin 目录中：
+
+```bash
+# 下载后
+cp dftd3 $CONDA_PREFIX/bin/
+chmod +x $CONDA_PREFIX/bin/dftd3
+
+# 验证
+which dftd3
+dftd3 -h
+```
+
+> **注意**：`pip install dftd3` 和 `conda install simple-dftd3` 提供的是 Python API 和 `s-dftd3` 命令，不是 ASE 所需的原始 `dftd3` CLI。
+
 ### 仅使用 batch_dataset_gen.py 的最小依赖
 
 如果不需要 PaiNN delta 修正（`USE_PAINN=False`），最小依赖为：
 
 ```bash
 pip install numpy ase torch dftd3 joblib tqdm
-conda install -c conda-forge dftbplus
+conda install -c conda-forge dftbplus=20.2.1 simple-dftd3
+# 还需要安装原始 Grimme dftd3 CLI，见上方"安装原始 dftd3 CLI"
 ```
+
+> **注意**：`pip install dftd3` 只安装 Python API。ASE 的 `DFTD3` calculator 需要调用原始 Grimme Fortran `dftd3` CLI 程序，必须单独安装并放入 PATH。
 
 ---
 
@@ -360,7 +382,21 @@ FileNotFoundError: DFTB+ executable not found
 
 **解决**：检查 `src/config/config.py` 中 `DFTB_EXECUTABLE` 路径是否正确。运行 `which dftb+` 确认可执行文件位置。
 
-### 8.2 SCC 收敛失败
+### 8.2 dftd3 可执行文件找不到
+
+```
+FileNotFoundError: [Errno 2] No such file or directory: 'dftd3'
+```
+
+**原因**：ASE 的 `DFTD3` calculator 需要原始 Grimme Fortran `dftd3` CLI 程序。`pip install dftd3` 和 `conda install simple-dftd3` 提供的是 Python API 和 `s-dftd3` 命令，不是 ASE 需要的 `dftd3`。
+
+**解决**：
+
+1. 从 [Grimme 实验室](https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3) 下载 `dftd3` 程序
+2. 放到 conda 环境 bin 目录：`cp dftd3 $CONDA_PREFIX/bin/ && chmod +x $CONDA_PREFIX/bin/dftd3`
+3. 验证：`which dftd3`
+
+### 8.3 SCC 收敛失败
 
 ```
 error: RuntimeError: SCC convergence failure
@@ -371,7 +407,7 @@ error: RuntimeError: SCC convergence failure
 2. 续跑重试：`--resume-batch <dir> --retry-errors`
 3. 检查输入结构是否合理（原子距离过近、键断裂等）
 
-### 8.3 DFTB+ 找不到参数文件
+### 8.4 DFTB+ 找不到参数文件
 
 ```
 error: FileNotFoundError: ./results.tag
@@ -379,7 +415,7 @@ error: FileNotFoundError: ./results.tag
 
 **解决**：检查 `src/config/config.py` 中 `DFTB_PARAMETER_SET_DIR` 路径。确保目录下有 `.skf` 文件且覆盖输入分子中的所有元素对。
 
-### 8.4 PKL 文件加载报错
+### 8.5 PKL 文件加载报错
 
 ```
 RuntimeError: ... created by older version of PyG
@@ -387,7 +423,7 @@ RuntimeError: ... created by older version of PyG
 
 **解决**：脚本已通过 `sample.__dict__` 方式绕过 PyG 版本兼容问题。如仍报错，确认 PKL 文件中的样本包含 `z`（原子序数）和 `pos`（坐标）字段。
 
-### 8.5 并行模式下内存不足
+### 8.6 并行模式下内存不足
 
 ```
 MemoryError / killed
@@ -395,7 +431,7 @@ MemoryError / killed
 
 **解决**：减少 `--jobs` 数值。每个 worker 会加载完整的 DFTB+ 计算器，内存占用约 200-500 MB/worker。
 
-### 8.6 续跑时 "无需计算的结构"
+### 8.7 续跑时 "无需计算的结构"
 
 ```
 无需计算的结构（全部已完成或无匹配）
