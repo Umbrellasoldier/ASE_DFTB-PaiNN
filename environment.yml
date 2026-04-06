@@ -24,9 +24,8 @@ dependencies:
   - dftbplus=20.2.1              # DFTB+ executable (pin to 20.2.1 for CentOS 8 / GLIBC 2.28 compat)
   - simple-dftd3>=1.0            # DFT-D3 library (conda-forge)
   # NOTE: ASE's DFTD3 calculator also requires the original Grimme `dftd3`
-  # Fortran CLI program, which is NOT included in conda packages.
-  # Download from: https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3
-  # and place the binary in $CONDA_PREFIX/bin/
+  # Fortran CLI program. A pre-built binary is included in bin/dftd3.
+  # After env creation: cp bin/dftd3 $CONDA_PREFIX/bin/
   - pytest>=9.0
   - pip
   - pip:

@@ -3,7 +3,7 @@
 #
 # Note: DFTB+ and dftd3 CLI executables must be installed separately:
 #   conda install -c conda-forge dftbplus=20.2.1 simple-dftd3
-#   + download original Grimme dftd3 CLI from https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3
+#   cp bin/dftd3 $CONDA_PREFIX/bin/   (original Grimme dftd3 CLI, pre-built in repo)
 # See environment.yml and docs/batch_dataset_gen_guide.md for details.
 
 # === Core (always required) ===

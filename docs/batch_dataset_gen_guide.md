@@ -54,22 +54,21 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 ### 安装原始 dftd3 CLI（必需）
 
-ASE 的 `DFTD3` calculator 需要 Grimme 实验室的原始 Fortran `dftd3` 命令行程序。这个程序**不在** conda 或 pip 包中，需要单独安装：
+ASE 的 `DFTD3` calculator 需要 Grimme 实验室的原始 Fortran `dftd3` 命令行程序。这个程序**不在** conda 或 pip 包中（`pip install dftd3` 是 Python API，`conda install simple-dftd3` 提供的是 `s-dftd3`，两者都不是 ASE 所需的）。
 
-1. 从 [Grimme 实验室网站](https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3) 下载 `dftd3` 程序
-2. 将可执行文件放到 conda 环境的 bin 目录中：
+**本仓库已提供预编译的 `dftd3` 二进制文件**（`bin/dftd3`，Linux x86_64，静态链接），只需复制到 conda 环境中：
 
 ```bash
-# 下载后
-cp dftd3 $CONDA_PREFIX/bin/
+# 从仓库 bin/ 复制到 conda 环境
+cp bin/dftd3 $CONDA_PREFIX/bin/
 chmod +x $CONDA_PREFIX/bin/dftd3
 
 # 验证
 which dftd3
-dftd3 -h
+dftd3 -h       # 应显示 "dftd3 <coord filename> [-options]"
 ```
 
-> **注意**：`pip install dftd3` 和 `conda install simple-dftd3` 提供的是 Python API 和 `s-dftd3` 命令，不是 ASE 所需的原始 `dftd3` CLI。
+如需从源头获取，也可从 [Grimme 实验室网站](https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3) 注册下载。
 
 ### 仅使用 batch_dataset_gen.py 的最小依赖
 
@@ -78,10 +77,8 @@ dftd3 -h
 ```bash
 pip install numpy ase torch dftd3 joblib tqdm
 conda install -c conda-forge dftbplus=20.2.1 simple-dftd3
-# 还需要安装原始 Grimme dftd3 CLI，见上方"安装原始 dftd3 CLI"
+cp bin/dftd3 $CONDA_PREFIX/bin/ && chmod +x $CONDA_PREFIX/bin/dftd3
 ```
-
-> **注意**：`pip install dftd3` 只安装 Python API。ASE 的 `DFTD3` calculator 需要调用原始 Grimme Fortran `dftd3` CLI 程序，必须单独安装并放入 PATH。
 
 ---
 
@@ -392,9 +389,12 @@ FileNotFoundError: [Errno 2] No such file or directory: 'dftd3'
 
 **解决**：
 
-1. 从 [Grimme 实验室](https://www.chemie.uni-bonn.de/grimme/de/software/dft-d3) 下载 `dftd3` 程序
-2. 放到 conda 环境 bin 目录：`cp dftd3 $CONDA_PREFIX/bin/ && chmod +x $CONDA_PREFIX/bin/dftd3`
-3. 验证：`which dftd3`
+```bash
+cp bin/dftd3 $CONDA_PREFIX/bin/ && chmod +x $CONDA_PREFIX/bin/dftd3
+which dftd3    # 验证
+```
+
+仓库 `bin/dftd3` 已提供预编译二进制。详见 [安装原始 dftd3 CLI](#安装原始-dftd3-cli必需)。
 
 ### 8.3 SCC 收敛失败
 
